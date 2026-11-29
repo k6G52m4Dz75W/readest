@@ -2944,7 +2944,6 @@
   "Oldest Added": "Cele mai vechi adăugate",
   "Alphabetical A-Z": "Alfabetic A-Z",
   "Alphabetical Z-A": "Alfabetic Z-A",
-  "All Languages": "Toate limbile",
   "Pin to Notebook": "Fixează în carnețel",
   "Look up a word to see its definitions here.": "Caută un cuvânt pentru a-i vedea aici definițiile.",
   "Add Audio to Anki Cards": "Adaugă audio la cardurile Anki",
@@ -3150,5 +3149,10 @@
   "Show a QR code for the selected text": "Afișează un cod QR pentru textul selectat",
   "Select a shorter passage to share as a QR code.": "Selectează un pasaj mai scurt pentru a-l partaja ca cod QR.",
   "QR code for the selected text": "Cod QR pentru textul selectat",
-  "Navigation History": "Istoric navigare"
+  "Navigation History": "Istoric navigare",
+  "Highlight Current Paragraph": "Evidențiază paragraful curent",
+  "Highlight Button": "Butonul de evidențiere",
+  "Export to Anki puts this dictionary's entry on the back of each card": "Exportul în Anki pune intrarea din acest dicționar pe spatele fiecărui card",
+  "Looking up dictionary entries ({{done}}/{{total}})…": "Se caută intrările din dicționar ({{done}}/{{total}})…",
+  "The AI provider stopped responding.": "Furnizorul de IA nu mai răspunde."
 }

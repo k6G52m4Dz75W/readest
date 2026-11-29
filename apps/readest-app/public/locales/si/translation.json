@@ -2871,7 +2871,6 @@
   "Oldest Added": "පැරණිම එක් කළ",
   "Alphabetical A-Z": "අකාරාදී A-Z",
   "Alphabetical Z-A": "අකාරාදී Z-A",
-  "All Languages": "සියලු භාෂා",
   "Pin to Notebook": "සටහන් පොතට අමුණන්න",
   "Look up a word to see its definitions here.": "මෙහි අර්ථ දැක්වීම් බැලීමට වචනයක් සොයන්න.",
   "Add Audio to Anki Cards": "Anki කාඩ්පත්වලට ශ්‍රව්‍ය එක් කරන්න",
@@ -3071,5 +3070,10 @@
   "Show a QR code for the selected text": "තෝරාගත් පාඨය සඳහා QR කේතයක් පෙන්වන්න",
   "Select a shorter passage to share as a QR code.": "QR කේතයක් ලෙස බෙදාගැනීමට කෙටි කොටසක් තෝරන්න.",
   "QR code for the selected text": "තෝරාගත් පාඨය සඳහා QR කේතය",
-  "Navigation History": "සංචාලන ඉතිහාසය"
+  "Navigation History": "සංචාලන ඉතිහාසය",
+  "Highlight Current Paragraph": "වර්තමාන ඡේදය ඉස්මතු කරන්න",
+  "Highlight Button": "ඉස්මතු කිරීමේ බොත්තම",
+  "Export to Anki puts this dictionary's entry on the back of each card": "Anki වෙත නිර්යාතය එක් එක් කාඩ්පතේ පිටුපසට මෙම ශබ්දකෝෂයේ ඇතුළත් කිරීම එක් කරයි",
+  "Looking up dictionary entries ({{done}}/{{total}})…": "ශබ්දකෝෂ ඇතුළත් කිරීම් සොයමින් ({{done}}/{{total}})…",
+  "The AI provider stopped responding.": "AI සපයන්නා ප්‍රතිචාර දැක්වීම නැවැත්වීය."
 }

@@ -2871,7 +2871,6 @@
   "Oldest Added": "Παλαιότερες προσθήκες",
   "Alphabetical A-Z": "Αλφαβητικά Α-Ω",
   "Alphabetical Z-A": "Αλφαβητικά Ω-Α",
-  "All Languages": "Όλες οι γλώσσες",
   "Pin to Notebook": "Καρφίτσωμα στο σημειωματάριο",
   "Look up a word to see its definitions here.": "Αναζητήστε μια λέξη για να δείτε εδώ τους ορισμούς της.",
   "Add Audio to Anki Cards": "Προσθήκη ήχου στις κάρτες Anki",
@@ -3071,5 +3070,10 @@
   "Show a QR code for the selected text": "Εμφάνιση κωδικού QR για το επιλεγμένο κείμενο",
   "Select a shorter passage to share as a QR code.": "Επιλέξτε ένα μικρότερο απόσπασμα για κοινοποίηση ως κωδικός QR.",
   "QR code for the selected text": "Κωδικός QR για το επιλεγμένο κείμενο",
-  "Navigation History": "Ιστορικό πλοήγησης"
+  "Navigation History": "Ιστορικό πλοήγησης",
+  "Highlight Current Paragraph": "Επισήμανση τρέχουσας παραγράφου",
+  "Highlight Button": "Κουμπί επισήμανσης",
+  "Export to Anki puts this dictionary's entry on the back of each card": "Η εξαγωγή σε Anki βάζει το λήμμα αυτού του λεξικού στο πίσω μέρος κάθε κάρτας",
+  "Looking up dictionary entries ({{done}}/{{total}})…": "Αναζήτηση λημμάτων λεξικού ({{done}}/{{total}})…",
+  "The AI provider stopped responding.": "Ο πάροχος AI σταμάτησε να αποκρίνεται."
 }

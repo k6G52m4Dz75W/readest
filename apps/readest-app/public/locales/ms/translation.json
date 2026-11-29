@@ -2798,7 +2798,6 @@
   "Oldest Added": "Terlama ditambah",
   "Alphabetical A-Z": "Abjad A-Z",
   "Alphabetical Z-A": "Abjad Z-A",
-  "All Languages": "Semua bahasa",
   "Pin to Notebook": "Pin ke buku nota",
   "Look up a word to see its definitions here.": "Cari sesuatu perkataan untuk melihat definisinya di sini.",
   "Add Audio to Anki Cards": "Tambah Audio pada Kad Anki",
@@ -2992,5 +2991,10 @@
   "Show a QR code for the selected text": "Tunjukkan kod QR untuk teks yang dipilih",
   "Select a shorter passage to share as a QR code.": "Pilih petikan yang lebih pendek untuk dikongsi sebagai kod QR.",
   "QR code for the selected text": "Kod QR untuk teks yang dipilih",
-  "Navigation History": "Sejarah navigasi"
+  "Navigation History": "Sejarah navigasi",
+  "Highlight Current Paragraph": "Serlahkan perenggan semasa",
+  "Highlight Button": "Butang tonjolkan",
+  "Export to Anki puts this dictionary's entry on the back of each card": "Eksport ke Anki meletakkan entri kamus ini di belakang setiap kad",
+  "Looking up dictionary entries ({{done}}/{{total}})…": "Mencari entri kamus ({{done}}/{{total}})…",
+  "The AI provider stopped responding.": "Penyedia AI berhenti memberi respons."
 }

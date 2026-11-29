@@ -2871,7 +2871,6 @@
   "Oldest Added": "Oudst toegevoegd",
   "Alphabetical A-Z": "Alfabetisch A-Z",
   "Alphabetical Z-A": "Alfabetisch Z-A",
-  "All Languages": "Alle talen",
   "Pin to Notebook": "Vastmaken aan notitieblok",
   "Look up a word to see its definitions here.": "Zoek een woord op om hier de definities te zien.",
   "Add Audio to Anki Cards": "Audio toevoegen aan Anki-kaarten",
@@ -3071,5 +3070,10 @@
   "Show a QR code for the selected text": "Een QR-code van de geselecteerde tekst tonen",
   "Select a shorter passage to share as a QR code.": "Selecteer een kortere passage om als QR-code te delen.",
   "QR code for the selected text": "QR-code van de geselecteerde tekst",
-  "Navigation History": "Navigatiegeschiedenis"
+  "Navigation History": "Navigatiegeschiedenis",
+  "Highlight Current Paragraph": "Huidige alinea markeren",
+  "Highlight Button": "Markeerknop",
+  "Export to Anki puts this dictionary's entry on the back of each card": "Exporteren naar Anki zet het lemma uit dit woordenboek op de achterkant van elke kaart",
+  "Looking up dictionary entries ({{done}}/{{total}})…": "Woordenboeklemma's opzoeken ({{done}}/{{total}})…",
+  "The AI provider stopped responding.": "De AI-provider reageert niet meer."
 }

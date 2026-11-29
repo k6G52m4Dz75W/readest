@@ -2944,7 +2944,6 @@
   "Oldest Added": "נוספו ראשונים",
   "Alphabetical A-Z": "אלפביתי A-Z",
   "Alphabetical Z-A": "אלפביתי Z-A",
-  "All Languages": "כל השפות",
   "Pin to Notebook": "הצמדה למחברת",
   "Look up a word to see its definitions here.": "חפשו מילה כדי לראות כאן את ההגדרות שלה.",
   "Add Audio to Anki Cards": "הוספת שמע לכרטיסי Anki",
@@ -3150,5 +3149,10 @@
   "Show a QR code for the selected text": "הצגת קוד QR עבור הטקסט שנבחר",
   "Select a shorter passage to share as a QR code.": "יש לבחור קטע קצר יותר כדי לשתף אותו כקוד QR.",
   "QR code for the selected text": "קוד QR עבור הטקסט שנבחר",
-  "Navigation History": "היסטוריית ניווט"
+  "Navigation History": "היסטוריית ניווט",
+  "Highlight Current Paragraph": "הדגשת הפסקה הנוכחית",
+  "Highlight Button": "כפתור הדגשה",
+  "Export to Anki puts this dictionary's entry on the back of each card": "הייצוא ל-Anki מוסיף את הערך של המילון הזה לגב כל כרטיס",
+  "Looking up dictionary entries ({{done}}/{{total}})…": "מחפש ערכים במילון ({{done}}/{{total}})…",
+  "The AI provider stopped responding.": "ספק ה-AI הפסיק להגיב."
 }

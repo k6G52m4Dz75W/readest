@@ -3017,7 +3017,6 @@
   "Oldest Added": "Найдавніше додані",
   "Alphabetical A-Z": "За алфавітом А-Я",
   "Alphabetical Z-A": "За алфавітом Я-А",
-  "All Languages": "Усі мови",
   "Pin to Notebook": "Закріпити в нотатнику",
   "Look up a word to see its definitions here.": "Знайдіть слово, щоб побачити тут його визначення.",
   "Add Audio to Anki Cards": "Додати аудіо до карток Anki",
@@ -3229,5 +3228,10 @@
   "Show a QR code for the selected text": "Показати QR-код для виділеного тексту",
   "Select a shorter passage to share as a QR code.": "Виберіть коротший уривок, щоб поділитися ним як QR-кодом.",
   "QR code for the selected text": "QR-код для виділеного тексту",
-  "Navigation History": "Історія переходів"
+  "Navigation History": "Історія переходів",
+  "Highlight Current Paragraph": "Виділяти поточний абзац",
+  "Highlight Button": "Кнопка виділення",
+  "Export to Anki puts this dictionary's entry on the back of each card": "Експорт в Anki додає статтю з цього словника на зворот кожної картки",
+  "Looking up dictionary entries ({{done}}/{{total}})…": "Пошук словникових статей ({{done}}/{{total}})…",
+  "The AI provider stopped responding.": "Постачальник ШІ перестав відповідати."
 }

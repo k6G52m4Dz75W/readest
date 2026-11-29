@@ -2944,7 +2944,6 @@
   "Oldest Added": "Añadidas primero",
   "Alphabetical A-Z": "Alfabético A-Z",
   "Alphabetical Z-A": "Alfabético Z-A",
-  "All Languages": "Todos los idiomas",
   "Pin to Notebook": "Anclar al cuaderno",
   "Look up a word to see its definitions here.": "Busca una palabra para ver aquí sus definiciones.",
   "Add Audio to Anki Cards": "Añadir audio a las tarjetas de Anki",
@@ -3150,5 +3149,10 @@
   "Show a QR code for the selected text": "Mostrar un código QR del texto seleccionado",
   "Select a shorter passage to share as a QR code.": "Selecciona un pasaje más corto para compartirlo como código QR.",
   "QR code for the selected text": "Código QR del texto seleccionado",
-  "Navigation History": "Historial de navegación"
+  "Navigation History": "Historial de navegación",
+  "Highlight Current Paragraph": "Resaltar el párrafo actual",
+  "Highlight Button": "Botón de resaltar",
+  "Export to Anki puts this dictionary's entry on the back of each card": "Exportar a Anki pone la entrada de este diccionario en el reverso de cada tarjeta",
+  "Looking up dictionary entries ({{done}}/{{total}})…": "Buscando entradas del diccionario ({{done}}/{{total}})…",
+  "The AI provider stopped responding.": "El proveedor de IA dejó de responder."
 }
