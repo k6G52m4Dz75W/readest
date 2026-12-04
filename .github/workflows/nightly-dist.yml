@@ -63,6 +63,19 @@ jobs:
             fi
             git push origin dist
           fi
+      - name: Collect upstream commits since last build
+        id: notes
+        # MUST run before the auto-absorb step: an absorb commit on top of the
+        # merge makes HEAD's first parent the merge itself, and the range
+        # below would collapse to just that commit (#37, 2026-12-03).
+        run: |
+          BEFORE=$(git log -1 --format=%P HEAD | awk '{print $1}')
+          [ -n "$BEFORE" ] || BEFORE=$(git rev-parse HEAD)
+          {
+            echo 'notes<<EOF'
+            git log --oneline --no-merges ${BEFORE}..HEAD | sed 's/^/- /'
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
       - name: Auto-absorb frozen workflow updates (silent on success, notify on failure)
         if: ${{ steps.merge.outputs.frozen != '' }}
         continue-on-error: true
@@ -94,16 +107,6 @@ jobs:
           git add .github/FORK.md
           git commit -q -m "ci: auto-absorb upstream workflow updates" || { notify "absorb commit failed"; exit 0; }
           git push "auth" "HEAD:refs/heads/dist" || { notify "PAT push rejected (expired/revoked/insufficient scope?)"; exit 0; }
-      - name: Collect upstream commits since last build
-        id: notes
-        run: |
-          BEFORE=$(git log -1 --format=%P HEAD | awk '{print $1}')
-          [ -n "$BEFORE" ] || BEFORE=$(git rev-parse HEAD)
-          {
-            echo 'notes<<EOF'
-            git log --oneline --no-merges ${BEFORE}..HEAD | sed 's/^/- /'
-            echo 'EOF'
-          } >> "$GITHUB_OUTPUT"
 
   # Nightly version stamp mirrors upstream's nightly.yml: <base>-<YYYYMMDDHH>.
   compute-version:

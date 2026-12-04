@@ -18,7 +18,7 @@
   冻结发生后 `ABSORB_PAT` 自动吸收(成功静默,吸收记录见 git 历史;
   失败时 bot 在 [issue #1](https://github.com/k6G52m4Dz75W/readest/issues/1)
   @k6G52m4Dz75W 邮件通知人工吸收)。
-  - 吸收基线:2026-11-27(详情见 issue #1 与 git 历史)。
+  - 吸收基线:2026-12-04(详情见 issue #1 与 git 历史)。
   - 手动吸收配方(自动吸收失败时):`git checkout upstream/main --
     .github/workflows && git checkout origin/dist --
     .github/workflows/nightly-dist.yml`;新出现的 workflow 文件吸收后必须
