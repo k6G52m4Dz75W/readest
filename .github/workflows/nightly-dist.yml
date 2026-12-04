@@ -152,6 +152,28 @@ jobs:
         with:
           workspaces: apps/readest-app/src-tauri
           key: dist-windows-cargo
+      - name: warm the cargo git cache (retry through transient git failures)
+        shell: bash
+        working-directory: apps/readest-app/src-tauri
+        timeout-minutes: 25
+        run: |
+          # The windows runners' git fetch of the large turso repo has failed
+          # during GitHub git-service degradation (#37/#38, 2026-12-03/04).
+          # Warm CARGO_HOME's git cache with backoff retries so the build's
+          # own fetch hits a warm cache; all-retries-failed surfaces here,
+          # not 10 minutes later inside the build.
+          for i in 1 2 3 4; do
+            echo "::group::cargo fetch attempt $i"
+            if cargo fetch --locked; then
+              echo "::endgroup::"
+              echo "cargo fetch succeeded on attempt $i"
+              exit 0
+            fi
+            echo "::endgroup::"
+            [ "$i" = 4 ] || sleep 45
+          done
+          echo "::error::cargo fetch failed after 4 attempts - git service degraded"
+          exit 1
       - name: build portable exe
         shell: bash
         timeout-minutes: 60
