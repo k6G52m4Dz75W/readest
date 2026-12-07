@@ -18,6 +18,9 @@
   冻结发生后 `ABSORB_PAT` 自动吸收(成功静默,吸收记录见 git 历史;
   失败时 bot 在 [issue #1](https://github.com/k6G52m4Dz75W/readest/issues/1)
   @k6G52m4Dz75W 邮件通知人工吸收)。
+  - 吸收推送前摘除 checkout 装的 `http.https://github.com/.extraheader`
+    (它按 URL 前缀把 GITHUB_TOKEN 套到所有 github.com remote、覆盖 URL 内嵌 PAT,
+    曾致吸收三连拒并误诊为 PAT"默认分支限制";12-07 修复,失败通知现携带服务端拒绝原文)。
   - 吸收基线:2026-12-06(详情见 issue #1 与 git 历史)。
   - 手动吸收配方(自动吸收失败时):`git checkout upstream/main --
     .github/workflows && git checkout origin/dist --
