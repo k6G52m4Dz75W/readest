@@ -96,6 +96,11 @@ jobs:
             exit 0
           fi
           git remote add auth "https://x-access-token:${ABSORB_PAT}@github.com/$GITHUB_REPOSITORY.git"
+          # actions/checkout installs a GITHUB_TOKEN Authorization extraheader that
+          # URL-matches every github.com remote and overrides credentials embedded
+          # in the remote URL - without this the PAT push below would silently
+          # authenticate as GITHUB_TOKEN (no workflows permission) and get rejected.
+          git config --unset-all http.https://github.com/.extraheader || true
           # Take upstream's workflows wholesale, then restore the fork-only file.
           git checkout upstream/main -- .github/workflows
           git checkout HEAD -- .github/workflows/nightly-dist.yml
@@ -106,7 +111,11 @@ jobs:
           sed -i -E "s/吸收基线:[0-9]{4}-[0-9]{2}-[0-9]{2}/吸收基线:$(date -u +%Y-%m-%d)/" .github/FORK.md
           git add .github/FORK.md
           git commit -q -m "ci: auto-absorb upstream workflow updates" || { notify "absorb commit failed"; exit 0; }
-          git push "auth" "HEAD:refs/heads/dist" || { notify "PAT push rejected (expired/revoked/insufficient scope?)"; exit 0; }
+          if ! git push "auth" "HEAD:refs/heads/dist" 2>push-err.txt; then
+            cat push-err.txt
+            notify "PAT push rejected: $(tail -n 1 push-err.txt)"
+            exit 0
+          fi
 
   # Nightly version stamp mirrors upstream's nightly.yml: <base>-<YYYYMMDDHH>.
   compute-version:
