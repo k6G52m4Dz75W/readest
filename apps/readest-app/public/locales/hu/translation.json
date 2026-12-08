@@ -3114,5 +3114,17 @@
   "Refresh Cover": "Borító frissítése",
   "Remove Blank Lines": "Üres sorok eltávolítása",
   "Hide empty lines between paragraphs in this book.": "A bekezdések közötti üres sorok elrejtése ebben a könyvben.",
-  "Masonry": "Mozaik"
+  "Masonry": "Mozaik",
+  "Select Annotations": "Megjegyzések kijelölése",
+  "Could not copy annotations": "A megjegyzések másolása nem sikerült",
+  "Change Highlight Color": "Kiemelés színének módosítása",
+  "Delete Selected Annotations?": "Törlöd a kijelölt megjegyzéseket?",
+  "Confirm Delete": "Törlés megerősítése",
+  "Notebook Formatting": "Jegyzetfüzet formázása",
+  "Bulleted List": "Felsorolás",
+  "X-Ray is behind your page. Update X-Ray to catch up.": "Az X-Ray lemaradt az oldalához képest. A felzárkózáshoz használja az „X-Ray frissítése” lehetőséget.",
+  "Sign in to use it.": "Jelentkezzen be a használatához.",
+  "Collects the characters, places and events you have read about, without spoilers, using Readest Cloud AI.": "A Readest Cloud MI-jével, spoilerek nélkül gyűjti össze a szereplőket, helyszíneket és eseményeket, amelyekről már olvasott.",
+  "You have used this week's AI credits.": "Elhasználta az e heti MI-krediteket.",
+  "Explains the selected text as it is used in the passage, in your translation target language, using Readest Cloud AI.": "A Readest Cloud MI-jével úgy magyarázza el a kijelölt szöveget, ahogyan a szövegrészben szerepel, a fordítás célnyelvén."
 }

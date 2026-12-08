@@ -476,6 +476,38 @@ export abstract class BaseAppService implements AppService {
       } catch (err) {
         console.warn('Failed to delete the X-Ray of a purged book', err);
       }
+      const { stopBookIndexes } = await import('@/services/ai/bookIndexJobs');
+      const stopped = stopBookIndexes(book.hash);
+      // Reedy can be waiting for another book's queued database write. Drain
+      // and clear that backend in the background, holding the purge barrier.
+      const reedyCleanup = stopped.reedy
+        .then(() => import('@/services/reedy/db/ReedyDb'))
+        .then(({ deleteReedyBookData }) => deleteReedyBookData(this, book.hash))
+        .catch((err) => console.warn('Failed to delete Reedy AI data for a purged book', err));
+      try {
+        await stopped.legacy;
+        const { aiStore } = await import('@/services/ai/storage/aiStore');
+        try {
+          await aiStore.clearBook(book.hash);
+        } catch (err) {
+          console.warn('Failed to delete legacy AI index data for a purged book', err);
+        }
+        try {
+          await aiStore.clearBookConversations(book.hash);
+        } catch (err) {
+          console.warn('Failed to delete legacy AI conversations for a purged book', err);
+        }
+      } catch (err) {
+        console.warn('Failed to load AI store for a purged book', err);
+      } finally {
+        void reedyCleanup.finally(stopped.release);
+      }
+      try {
+        const { useAIChatStore } = await import('@/store/aiChatStore');
+        useAIChatStore.getState().clearBook(book.hash);
+      } catch (err) {
+        console.warn('Failed to clear in-memory AI chat state for a purged book', err);
+      }
     }
   }
 

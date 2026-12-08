@@ -3033,5 +3033,17 @@
   "Refresh Cover": "重新整理封面",
   "Remove Blank Lines": "移除空行",
   "Hide empty lines between paragraphs in this book.": "隱藏本書段落之間的空行。",
-  "Masonry": "瀑布流"
+  "Masonry": "瀑布流",
+  "Select Annotations": "選擇註解",
+  "Could not copy annotations": "無法複製註解",
+  "Change Highlight Color": "變更螢光筆顏色",
+  "Delete Selected Annotations?": "刪除所選註解？",
+  "Confirm Delete": "確認刪除",
+  "Notebook Formatting": "筆記本格式",
+  "Bulleted List": "項目符號清單",
+  "X-Ray is behind your page. Update X-Ray to catch up.": "X-Ray 落後於您目前的頁面。使用「更新 X-Ray」即可趕上。",
+  "Sign in to use it.": "登入後即可使用。",
+  "Collects the characters, places and events you have read about, without spoilers, using Readest Cloud AI.": "使用 Readest Cloud AI 收集你已讀到的人物、地點和事件，不會劇透。",
+  "You have used this week's AI credits.": "本週的 AI 額度已用完。",
+  "Explains the selected text as it is used in the passage, in your translation target language, using Readest Cloud AI.": "透過 Readest Cloud AI，依選取文字在段落中的用法，以你的翻譯目標語言進行解釋。"
 }

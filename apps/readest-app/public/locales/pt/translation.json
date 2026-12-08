@@ -3195,5 +3195,17 @@
   "Refresh Cover": "Atualizar capa",
   "Remove Blank Lines": "Remover linhas em branco",
   "Hide empty lines between paragraphs in this book.": "Ocultar as linhas vazias entre parágrafos neste livro.",
-  "Masonry": "Mosaico"
+  "Masonry": "Mosaico",
+  "Select Annotations": "Selecionar anotações",
+  "Could not copy annotations": "Não foi possível copiar as anotações",
+  "Change Highlight Color": "Alterar cor do destaque",
+  "Delete Selected Annotations?": "Excluir as anotações selecionadas?",
+  "Confirm Delete": "Confirmar exclusão",
+  "Notebook Formatting": "Formatação do caderno",
+  "Bulleted List": "Lista com marcadores",
+  "X-Ray is behind your page. Update X-Ray to catch up.": "O X-Ray está atrás da sua página. Use «Atualizar X-Ray» para o pôr em dia.",
+  "Sign in to use it.": "Inicie sessão para o usar.",
+  "Collects the characters, places and events you have read about, without spoilers, using Readest Cloud AI.": "Reúne as personagens, os lugares e os acontecimentos sobre os quais já leu, sem spoilers, com a IA do Readest Cloud.",
+  "You have used this week's AI credits.": "Já usou os créditos de IA desta semana.",
+  "Explains the selected text as it is used in the passage, in your translation target language, using Readest Cloud AI.": "Explica o texto selecionado tal como é usado na passagem, no seu idioma de destino da tradução, com a IA do Readest Cloud."
 }
