@@ -21,7 +21,7 @@
   - 吸收推送前摘除 checkout 装的 `http.https://github.com/.extraheader`
     (它按 URL 前缀把 GITHUB_TOKEN 套到所有 github.com remote、覆盖 URL 内嵌 PAT,
     曾致吸收三连拒并误诊为 PAT"默认分支限制";12-07 修复,失败通知现携带服务端拒绝原文)。
-  - 吸收基线:2026-12-06(详情见 issue #1 与 git 历史)。
+  - 吸收基线:2026-12-11(详情见 issue #1 与 git 历史)。
   - 手动吸收配方(自动吸收失败时):`git checkout upstream/main --
     .github/workflows && git checkout origin/dist --
     .github/workflows/nightly-dist.yml`;新出现的 workflow 文件吸收后必须
