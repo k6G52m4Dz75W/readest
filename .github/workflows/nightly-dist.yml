@@ -2,7 +2,7 @@ name: Nightly dist
 
 on:
   schedule:
-    - cron: '18 22 * * *' # 06:18 Beijing (22:18 UTC), off-peak minute
+    - cron: '18 22 * * *' # 06:18 Beijing (22:18 UTC); schedule re-registered 2026-12-14
   workflow_dispatch:
 
 permissions:
