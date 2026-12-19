@@ -301,7 +301,17 @@ jobs:
           base64 -d <<< "${ANDROID_KEY_BASE64}" > "$RUNNER_TEMP/keystore.jks"
           echo "storeFile=$RUNNER_TEMP/keystore.jks" >> keystore.properties
           popd
-          pnpm tauri android build -t aarch64
+          # Maven Central rate-limits GitHub runners (HTTP 429) and gradle does
+          # not retry: buildSrc dependency resolution died to this on 11-24,
+          # 12-14 and 12-19 (upstream hit the same spot on 12-01). Cargo stays
+          # cached between attempts, so a retry only re-pays the gradle minutes.
+          ok=""
+          for attempt in 1 2 3; do
+            if pnpm tauri android build -t aarch64; then ok=1; break; fi
+            echo "::warning::android build attempt ${attempt} failed; retrying in 90s"
+            [ "$attempt" = 3 ] || sleep 90
+          done
+          [ -n "$ok" ] || { echo "::error::android build failed after 3 attempts"; exit 1; }
           cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "Readest_${NIGHTLY_VERSION}_arm64.apk"
       - name: sign apk for the updater
         shell: bash
