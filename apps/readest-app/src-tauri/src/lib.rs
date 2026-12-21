@@ -849,6 +849,18 @@ pub fn run() {
     #[cfg(windows)]
     let builder = builder.on_window_event(windows::tray::on_window_event);
 
+    #[cfg(windows)]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<_, ()>::new("zoom-guard")
+            .js_init_script_on_all_frames(include_str!("windows/zoom_guard.js"))
+            .build(),
+    );
+
+    #[cfg(all(target_os = "android", not(dev)))]
+    let context = tauri::tauri_build_context!();
+    #[cfg(not(all(target_os = "android", not(dev))))]
+    let context = tauri::generate_context!();
+
     builder
         .setup(|#[allow(unused_variables)] app| {
             // When running with the webdriver feature (E2E/integration tests),
@@ -1052,7 +1064,9 @@ pub fn run() {
                 {
                     builder = builder
                         .transparent(false)
-                        .scroll_bar_style(ScrollBarStyle::FluentOverlay);
+                        .scroll_bar_style(ScrollBarStyle::FluentOverlay)
+                        // Touchpad pinches, see windows/zoom_guard.js.
+                        .zoom_hotkeys_enabled(true);
                 }
                 #[cfg(target_os = "linux")]
                 {
@@ -1155,7 +1169,7 @@ pub fn run() {
 
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while running tauri application")
         .run(
             #[allow(unused_variables)]

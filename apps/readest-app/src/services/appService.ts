@@ -27,6 +27,7 @@ import { broadcastGlobalSettings } from '@/utils/settingsSync';
 import { buildAbsEbookUrl, isAbsEbook, parseAbsFilePath } from '@/utils/audiobook';
 import { isStoragePermissionError, requestStoragePermission } from '@/utils/permission';
 import { ProgressHandler } from '@/utils/transfer';
+import { clearRsvpPosition } from '@/services/rsvp/persistence';
 import { CustomTextureInfo } from '@/styles/textures';
 import { CustomFont, CustomFontInfo } from '@/styles/fonts';
 import type { ImportedDictionary } from './dictionaries/types';
@@ -79,12 +80,14 @@ export abstract class BaseAppService implements AppService {
   canCustomizeRootDir = false;
   canReadExternalDir = false;
   supportsCoverThumbnailOptimization = false;
+  coverThumbnailsOnly = false;
   supportsCanvasContext2DFilter = true;
   supportsViewTransitionsAPI = false;
   supportsViewTransitionGroup = false;
   distChannel = 'readest' as DistChannel;
   storefrontRegionCode: string | null = null;
   isOnlineCatalogsAccessible = true;
+  isBrowserSupported = true;
 
   protected CURRENT_MIGRATION_VERSION = 20260706;
 
@@ -447,6 +450,12 @@ export abstract class BaseAppService implements AppService {
     }
     await CloudSvc.deleteBook(this.fs, book, deleteAction);
     if (deleteAction === 'cloud') return;
+    if (deleteAction === 'purge' && this.hasWindow) {
+      const { broadcastBookPurge } = await import('@/store/bookDataStore');
+      void broadcastBookPurge(book.hash).catch((err) =>
+        console.warn('Failed to send a book purge to other windows', err),
+      );
+    }
     ttsCleanup ??= await loadTTSCleanup();
 
     // Keep cleanup at the shared local-deletion boundary so library actions,
@@ -465,6 +474,12 @@ export abstract class BaseAppService implements AppService {
     // Only purge drops the X-Ray: it costs tokens to make again, so the other
     // deletes keep it, as they keep the book's progress and notes.
     if (deleteAction === 'purge') {
+      try {
+        // Kept in localStorage, outside the book's folder.
+        clearRsvpPosition(book.hash);
+      } catch (err) {
+        console.warn('Failed to clear the Speed Reading position of a purged book', err);
+      }
       try {
         // A book closed while its X-Ray updates keeps updating, here or in
         // its own reader window.
@@ -666,6 +681,18 @@ export abstract class BaseAppService implements AppService {
 
   async saveBookNav(book: Book, nav: BookNav) {
     return BookSvc.saveBookNav(this.fs, book, nav);
+  }
+
+  async getBookFileStamp(book: Book) {
+    return BookSvc.getBookFileStamp(this.fs, book);
+  }
+
+  async loadBookCache(book: Book, name: string, fileStamp: string) {
+    return BookSvc.loadBookCache(this.fs, book, name, fileStamp);
+  }
+
+  async saveBookCache(book: Book, name: string, data: string, fileStamp: string) {
+    return BookSvc.saveBookCache(this.fs, book, name, data, fileStamp);
   }
 
   async loadFeeds(): Promise<RssFeed[]> {
