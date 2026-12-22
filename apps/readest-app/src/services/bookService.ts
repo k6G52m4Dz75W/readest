@@ -211,6 +211,23 @@ export function getWatchedFolderExtensions(
   return recorded?.length ? recorded : SUPPORTED_BOOK_EXTS.filter((ext) => ext !== 'rbooks');
 }
 
+/** The Import-from-Folder dialog's default "File size larger than" threshold. */
+const DEFAULT_WATCHED_FOLDER_MIN_SIZE_KB = 20;
+
+/**
+ * The size below which a watched folder's auto-import scans skip a file: the
+ * threshold chosen in the Import-from-Folder dialog when the folder was
+ * watched, or the dialog's default for a folder watched before those were
+ * recorded. `folder` is the path exactly as stored in
+ * `settings.autoImportFolders`.
+ */
+export function getWatchedFolderMinSizeBytes(
+  folder: string,
+  minSizesByFolder: Record<string, number> | undefined,
+): number {
+  return (minSizesByFolder?.[folder] ?? DEFAULT_WATCHED_FOLDER_MIN_SIZE_KB) * 1024;
+}
+
 /**
  * Whether a scanned file sits under a hidden (dot-prefixed) subdirectory of the
  * scanned folder, e.g. Resilio Sync's `.sync/Archive` or `.git` (issue #6425).
@@ -1540,11 +1557,14 @@ export async function openBookExport(fs: FileSystem, book: Book) {
 export async function exportBook(
   fs: FileSystem,
   book: Book,
-  app: Pick<AppService, 'resolveFilePath' | 'copyFile' | 'saveFile'>,
+  app: Pick<AppService, 'appPlatform' | 'isIOSApp' | 'resolveFilePath' | 'copyFile' | 'saveFile'>,
 ) {
   const { source, file, filename, mimeType } = await openBookExport(fs, book);
   const content = await file.arrayBuffer();
-  if (source.kind === 'url') return app.saveFile(filename, content, { mimeType });
+  // The native save dialog writes the bytes directly. Only iOS shares a file by path.
+  if (source.kind === 'url' || (app.appPlatform === 'tauri' && !app.isIOSApp)) {
+    return app.saveFile(filename, content, { mimeType });
+  }
   let filePath = await app.resolveFilePath(source.path, source.base);
   if (getFilename(filePath) !== filename) {
     await app.copyFile(source.path, source.base, filename, 'Temp');
