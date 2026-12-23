@@ -112,6 +112,9 @@ import ReadingStatsDialog from '@/components/stats/ReadingStatsDialog';
 import { VocabularyDialog } from '@/components/vocabulary/VocabularyDialog';
 import { KeyboardShortcutsHelp } from '@/components/KeyboardShortcutsHelp';
 import LocalSendManager from '@/components/localsend/LocalSendManager';
+import ComicPreview from './components/ComicPreview';
+import { useOpenBook } from './hooks/useOpenBook';
+import ComicFolder from './components/ComicFolder';
 import { BookDetails, BookDetailSidebar, type MetadataValueType } from '@/components/metadata';
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { UpdaterWindow } from '@/components/UpdaterWindow';
@@ -125,6 +128,7 @@ import { BackupWindow } from './components/BackupWindow';
 import { CacheManagerWindow } from './components/CacheManagerWindow';
 import { useDragDropImport } from './hooks/useDragDropImport';
 import { useTransferManager } from '@/hooks/useTransferQueue';
+import { useAudioDownloadResume } from './hooks/useAudioDownloadResume';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { Toast } from '@/components/Toast';
 import {
@@ -425,6 +429,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   useClipUrlIngress();
   useWebBrowserDownloads();
   useTransferManager(libraryLoaded);
+  useAudioDownloadResume();
 
   const { pullLibrary, pushLibrary } = useBooksSync();
   // Library-scoped auto-sync for the active third-party cloud provider (WebDAV /
@@ -1276,6 +1281,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     setBooksTransferProgress,
   );
 
+  const [preview, setPreview] = useState<Book>();
+  const { openBook } = useOpenBook({ setLoading, handleBookDownload });
+
   const handleBookDelete = (deleteAction: DeleteAction) => {
     return async (book: Book, syncBooks = true) => {
       const deletionMessages = {
@@ -1454,6 +1462,14 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const handleImportPastedText = async (file: File) => {
     setIsSelectMode(false);
     const { importedCount } = await importBooks([{ file }], getImportTargetGroupId());
+    return importedCount > 0;
+  };
+
+  const handleImportComicFolder = async (file: File, isReconnect: boolean) => {
+    setIsSelectMode(false);
+    // A reconnected comic stays in the group it is in.
+    const groupId = isReconnect ? undefined : getImportTargetGroupId();
+    const { importedCount } = await importBooks([{ file }], groupId);
     return importedCount > 0;
   };
 
@@ -2059,6 +2075,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   };
 
   const bookDetailProps = {
+    onPreview: setPreview,
     onClose: () => setShowDetailsBook(null),
     onTogglePin: canPinDetails ? handleToggleDetailsPin : undefined,
     // Pinned with none picked, the shelf's first book is shown: editing it picks it.
@@ -2286,6 +2303,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           onOpenFeeds={handleShowFeeds}
         />
       )}
+      <ComicFolder onImport={handleImportComicFolder} />
       <NowPlayingBar isSelectMode={isSelectMode} />
       <BookDetails
         book={showDetailsBook}
@@ -2293,6 +2311,18 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         panel={detailsPanel}
         {...bookDetailProps}
       />
+      {preview && (
+        <ComicPreview
+          book={preview}
+          onClose={(cfi) => {
+            setPreview(undefined);
+            if (cfi) {
+              setShowDetailsBook(null);
+              void openBook(preview, cfi);
+            }
+          }}
+        />
+      )}
       {isTransferQueueOpen && (
         <ModalPortal>
           <TransferQueuePanel />

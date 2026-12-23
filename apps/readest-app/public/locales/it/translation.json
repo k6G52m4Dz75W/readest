@@ -1708,6 +1708,7 @@
   "Level": "Livello",
   "CEFR level": "Livello CEFR",
   "Trim White Margins": "Ritaglia margini bianchi",
+  "Split Wide Pages": "Dividi pagine larghe",
   "Webtoon Mode": "Modalità webtoon",
   "Image saved successfully": "Immagine salvata correttamente",
   "Failed to save the image": "Impossibile salvare l'immagine",
@@ -3324,5 +3325,19 @@
   "Right Stick Down": "Levetta destra giù",
   "Your latest changes could not be saved. Try again before closing?": "Impossibile salvare le ultime modifiche. Riprovare prima di chiudere?",
   "Retry with Other AI Translators": "Riprova con altri traduttori IA",
-  "Retrying sends book text to your other AI translators, which may charge for it.": "Riprovando, il testo del libro viene inviato agli altri tuoi traduttori IA, che potrebbero addebitare un costo."
+  "Retrying sends book text to your other AI translators, which may charge for it.": "Riprovando, il testo del libro viene inviato agli altri tuoi traduttori IA, che potrebbero addebitare un costo.",
+  "Audio Downloads": "Download audio",
+  "No downloads": "Nessun download",
+  "Shift": "Maiuscole",
+  "From Image Folder": "Da cartella di immagini",
+  "New Comic": "Nuovo fumetto",
+  "Reconnect Folder": "Riconnetti cartella",
+  "No supported images found.": "Nessuna immagine supportata trovata.",
+  "Some original pages are missing. Choose the complete folder.": "Mancano alcune pagine originali. Scegli la cartella completa.",
+  "Download this comic before changing its pages.": "Scarica questo fumetto prima di modificarne le pagine.",
+  "Search Catalogs": "Cerca nei cataloghi",
+  "Search unavailable": "Ricerca non disponibile",
+  "Private Preview": "Anteprima privata",
+  "The server can see your page requests.": "Il server può vedere le pagine che richiedi.",
+  "Read from Here": "Leggi da qui"
 }
