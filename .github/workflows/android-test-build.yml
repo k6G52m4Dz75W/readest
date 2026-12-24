@@ -6,6 +6,9 @@ name: Android test build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - eink-launch-icons
 
 jobs:
   android-arm64:
