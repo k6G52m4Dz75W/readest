@@ -66,6 +66,12 @@ jobs:
           pnpm tauri android init
           pnpm tauri icon ../../data/icons/readest-book.png
           git checkout .
+          # The icon generator writes mipmap-xhdpi/ic_launcher_foreground.png,
+          # which duplicates the committed foreground XML for the same bucket
+          # (the merger treats .png + .xml as one resource twice): drop it so
+          # the merger sees a single source. tvdpi needs no such step — the
+          # generator has no tvdpi bucket, which is why #9398 never hit this.
+          rm -f src-tauri/gen/android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png
           node -e "const f='package.json';const j=require('./'+f);j.version='${NIGHTLY_VERSION}';require('fs').writeFileSync(f, JSON.stringify(j,null,2)+'\n')"
           pushd src-tauri/gen/android
           echo "keyAlias=${ANDROID_KEY_ALIAS}" > keystore.properties
