@@ -227,7 +227,8 @@ describe('AudiobookController', () => {
     clock.currentTime = 100; // end of track 2 (last track)
     clock.emit('ended');
     await vi.waitFor(() => expect(controller.terminated).toBe(true));
-    expect(onEnd).toHaveBeenCalledTimes(1);
+    // `true`: played to its end, not shut down there (#9435).
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(200, true);
 
     await controller.shutdown();
     expect(onEnd).toHaveBeenCalledTimes(1); // not re-fired by shutdown
@@ -470,5 +471,17 @@ describe('AudiobookController', () => {
       expect(loads).toBe(1);
       expect(onSeek).not.toHaveBeenCalled();
     });
+  });
+
+  it('updates rate and emits tts-rate-change on setRate', async () => {
+    controller = new AudiobookController(source(), clock);
+    await controller.start();
+    const rateChanged = vi.fn();
+    controller.addEventListener('tts-rate-change', rateChanged);
+
+    await controller.setRate(1.5);
+    expect(controller.rate).toBe(1.5);
+    expect(rateChanged).toHaveBeenCalledTimes(1);
+    expect((rateChanged.mock.calls[0]![0] as CustomEvent).detail).toEqual({ rate: 1.5 });
   });
 });

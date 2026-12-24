@@ -12,7 +12,12 @@ const h = vi.hoisted(() => ({
   durations: null as number[] | null,
   library: [] as Array<Record<string, unknown>>,
   clockOptions: undefined as unknown,
-  hooks: null as { onEnd?: (position: number | null) => void } | null,
+  hooks: null as {
+    onTick?: (position: number) => void;
+    onSeek?: (position: number) => void;
+    onPause?: (position: number) => void;
+    onEnd?: (position: number | null, ended?: boolean) => void;
+  } | null,
 }));
 
 vi.mock('@/services/tts/TTSSessionManager', () => ({
@@ -68,7 +73,9 @@ vi.mock('@/store/libraryStore', () => ({
   },
 }));
 
-const { openOpdsAudiobookSession } = await import('@/services/opds/openOpdsAudiobook');
+const { openOpdsAudiobookSession, OpdsAudioIncompleteError } = await import(
+  '@/services/opds/openOpdsAudiobook'
+);
 const { makeOpdsAudioFilePath } = await import('@/services/opds/audiobook');
 
 const makeBook = (progress?: [number, number]) => ({
@@ -193,6 +200,53 @@ describe('session end', () => {
 
     expect(h.library[0]!['progress']).toEqual([15, 20]);
   });
+
+  // #9435: an ebook is marked finished at 100%; an audiobook played to the end
+  // should be too.
+  it('marks the book finished when it plays to the end', async () => {
+    h.library = [{ hash: 'h1', title: 'T', progress: [13, 20] }];
+    await openOpdsAudiobookSession({ appService, book: makeBook([13, 20]) as never });
+
+    h.hooks!.onEnd!(20, true);
+
+    expect(h.library[0]!['readingStatus']).toBe('finished');
+    expect(h.library[0]!['readingStatusUpdatedAt']).toBeTypeOf('number');
+  });
+
+  it('leaves the status alone when the session stops before the end', async () => {
+    h.library = [{ hash: 'h1', title: 'T', progress: [13, 20] }];
+    await openOpdsAudiobookSession({ appService, book: makeBook([13, 20]) as never });
+
+    h.hooks!.onEnd!(15);
+
+    expect(h.library[0]!['readingStatus']).toBeUndefined();
+  });
+
+  // The length can be an estimate (an MP3 without a Xing header), and the
+  // native clock runs on while the app sleeps: neither position is the end.
+  it('does not mark the book finished from a position alone', async () => {
+    h.library = [{ hash: 'h1', title: 'T', progress: [13, 20] }];
+    await openOpdsAudiobookSession({ appService, book: makeBook([13, 20]) as never });
+
+    h.hooks!.onSeek!(20);
+    h.hooks!.onTick!(25);
+    h.hooks!.onPause!(25);
+    h.hooks!.onEnd!(25);
+
+    expect(h.library[0]!['readingStatus']).toBeUndefined();
+  });
+
+  it('marks the book finished at its end after a seek to the end was undone', async () => {
+    h.library = [{ hash: 'h1', title: 'T', progress: [13, 20] }];
+    await openOpdsAudiobookSession({ appService, book: makeBook([13, 20]) as never });
+    h.hooks!.onSeek!(20);
+    h.library = [{ ...h.library[0]!, readingStatus: 'unread' }];
+    h.hooks!.onSeek!(5);
+
+    h.hooks!.onEnd!(20, true);
+
+    expect(h.library[0]!['readingStatus']).toBe('finished');
+  });
 });
 
 // Dropping an unprobeable track closes the gap and shifts every later track
@@ -219,6 +273,16 @@ describe('incomplete timeline', () => {
 
     await expect(openOpdsAudiobookSession({ appService, book: twoTrackBook })).rejects.toThrow(
       /incomplete/,
+    );
+  });
+
+  // Every track of a single-file audiobook: the open used to end with no
+  // error, and the player left without a reason (#9411).
+  it('refuses to open when no track duration could be read', async () => {
+    h.durations = [NaN];
+
+    await expect(openOpdsAudiobookSession({ appService, book })).rejects.toThrow(
+      OpdsAudioIncompleteError,
     );
   });
 });

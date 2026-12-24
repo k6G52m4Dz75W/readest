@@ -513,6 +513,7 @@ export const DEFAULT_BOOK_STYLE: BookStyle = {
   useBookLayout: false,
 
   zoomMode: 'fit-page',
+  scrolledZoomMode: 'fit-width',
   spreadMode: 'auto',
   keepCoverSpread: true,
   invertImgColorInDark: false,

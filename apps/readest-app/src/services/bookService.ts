@@ -39,6 +39,7 @@ import { isAudiobook } from '@/utils/audiobook';
 import { tryNativeParseEpub } from '@/utils/tauriEpubBridge';
 import { tryNativeParseMobi } from '@/utils/tauriMobiBridge';
 import { tryNativeParsePdf } from '@/utils/tauriPdfBridge';
+import { mergeOPDSMetadata } from './opds/metadata';
 import { isPseStreamFileName, openPseStreamBook, parsePseStreamFileName } from './opds/pseStream';
 import {
   DEFAULT_BOOK_SEARCH_CONFIG,
@@ -51,6 +52,7 @@ import { ClosableFile, readAndClose } from '@/utils/file';
 import { TxtToEpubConverter } from '@/utils/txt';
 import { svg2png } from '@/utils/svg';
 import { normalizeMetadataIsbn } from '@/utils/isbn';
+import { getSourceMetadata, keepMetadataEdits } from '@/utils/metadataEdits';
 import { BookFileNotFoundError } from './errors';
 import { openM4bDocument } from './audiobook/m4bDocument';
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
@@ -90,11 +92,20 @@ function hasVolatileIdentifiers(format: Book['format']) {
 
 /**
  * Import-time fallback key for a book already in the library, or undefined when
- * its `metaHash` is already stable across re-exports (issue #5959).
+ * its `metaHash` is already stable across re-exports (issue #5959). Like the
+ * key of the file being imported, it comes from the book's file, not from the
+ * title or author a catalog or the user gave it.
  */
 function getStableBookHash(book: Book) {
-  if (!hasVolatileIdentifiers(book.format) || !book.metadata) return undefined;
-  return getStableMetadataHash(book.metadata);
+  const { metadata, sourceTitle } = book;
+  if (!hasVolatileIdentifiers(book.format) || !metadata) return undefined;
+  if (metadata.stableHash) return metadata.stableHash;
+  const source = getSourceMetadata(metadata);
+  // An edit older than `original` left the file's title only in `sourceTitle`.
+  // That can also be a title the file had before Refresh Metadata, so it is
+  // used only when it gives the file's metaHash.
+  const file = { ...source, title: sourceTitle ?? '' };
+  return getStableMetadataHash(getMetadataHash(file) === book.metaHash ? file : source);
 }
 
 export function buildBookLookupIndex(books: Book[], osPlatform?: OsPlatform): BookLookupIndex {
@@ -566,6 +577,29 @@ export interface ImportBookInternalOptions extends ImportBookOptions {
 // the first's copy, still partway, for a file an interrupted import left short.
 const bookFilesBeingWritten = new Set<string>();
 
+// The latest import of each book, until it is done.
+const bookImports = new Map<string, Promise<void>>();
+
+/**
+ * Wait until no other import of the same book is running. An import looks the
+ * book up first and saves its row, files and config last, so a second one
+ * would miss the row or take the config before it is there. Call the returned
+ * function to let the next import go.
+ */
+async function waitForBookImport(key: string): Promise<() => void> {
+  const previous = bookImports.get(key);
+  let finish!: () => void;
+  const current = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  bookImports.set(key, current);
+  await previous;
+  return () => {
+    if (bookImports.get(key) === current) bookImports.delete(key);
+    finish();
+  };
+}
+
 /** Fill in the series the file names, or else the one in a comic's file name (#9239). */
 function setSeriesFromFile(book: Book, currentFilename?: string) {
   const metadata = book.metadata;
@@ -621,6 +655,7 @@ export async function importBook(
     transient = false,
     inPlace = false,
     lookupIndex,
+    retired,
     osPlatform,
   } = options;
   // In-place is only meaningful for formats the reader can parse natively.
@@ -643,6 +678,7 @@ export async function importBook(
   // past the rollback point below, so the deletion carries the commit's clock
   // — a peer touching the book mid-import must still lose LWW to it.
   let retiredTombstone: Book | undefined;
+  let finishBookImport: (() => void) | undefined;
   const rememberBookState = (book: Book) => {
     if (rollbackBook) return;
     rollbackBook = book;
@@ -806,19 +842,21 @@ export async function importBook(
     }
 
     const hash = isPseStream ? md5(file as string) : (nativeHash ?? (await partialMD5(fileobj!)));
+    const fileMetaHash = getMetadataHash(
+      loadedBook.metadata,
+      isFilenameSalted(format) ? getBaseFilename(filename) : undefined,
+    );
+    const stableHash = hasVolatileIdentifiers(format)
+      ? getStableMetadataHash(loadedBook.metadata)
+      : undefined;
+    if (!transient) {
+      finishBookImport = await waitForBookImport(`${stableHash ?? fileMetaHash}:${format}`);
+    }
     let existingBook = lookupIndex
       ? lookupIndex.byHash.get(hash)
       : books.find((b) => b.hash === hash);
     const metaHash =
-      isFilenameSalted(format) && existingBook?.metaHash
-        ? existingBook.metaHash
-        : getMetadataHash(
-            loadedBook.metadata,
-            isFilenameSalted(format) ? getBaseFilename(filename) : undefined,
-          );
-    const stableHash = hasVolatileIdentifiers(format)
-      ? getStableMetadataHash(loadedBook.metadata)
-      : undefined;
+      isFilenameSalted(format) && existingBook?.metaHash ? existingBook.metaHash : fileMetaHash;
     let metaHashMatch = false;
     let oldBookDir: string | undefined;
     if (existingBook) {
@@ -907,6 +945,13 @@ export async function importBook(
       // Reconnecting changes the pages, not what Book Details says.
       const { title, sourceTitle, author, primaryLanguage, metadata } = existingBook;
       Object.assign(book, { title, sourceTitle, author, primaryLanguage, metadata });
+    } else if (metaHashMatch && existingBook?.metadata?.original) {
+      // A newer version of the file updates only what the user didn't edit.
+      const metadata = keepMetadataEdits(existingBook.metadata, book.metadata!);
+      book.metadata = metadata;
+      book.primaryLanguage = getPrimaryLanguage(metadata.language);
+      if (format !== 'PDF') book.title = formatTitle(metadata.title);
+      book.author = formatAuthors(metadata.author, book.primaryLanguage);
     }
     // update book metadata when reimporting the same book
     if (existingBook && metaHashMatch) {
@@ -1149,6 +1194,7 @@ export async function importBook(
       retiredTombstone.deletedAt = now;
       retiredTombstone.updatedAt = now;
       books.push(retiredTombstone);
+      retired?.push(retiredTombstone);
       // Resolve the retired hash to the tombstone for the rest of the session
       // (library/page.tsx reuses one index across a batch): a later import of
       // that hash must un-delete the tombstone and merge the re-keyed row in.
@@ -1164,6 +1210,7 @@ export async function importBook(
     for (const duplicate of mergeResult?.duplicates ?? []) {
       // Stamp updatedAt too, or the retirement loses row-level LWW at peers.
       duplicate.deletedAt = duplicate.updatedAt = Date.now();
+      retired?.push(duplicate);
       cleanupDirectories.add(getDir(duplicate));
     }
     if (metaHashMatch && oldBookDir && oldBookDir !== getDir(book)) {
@@ -1256,6 +1303,8 @@ export async function importBook(
         await openedSource.close();
       } catch {}
     }
+    // As a new task, so the caller first gets to set the book's folder and tags.
+    if (finishBookImport) setTimeout(finishBookImport);
   }
 }
 
@@ -1534,9 +1583,10 @@ export async function extractBookCover(fs: FileSystem, book: Book): Promise<Blob
 }
 
 /**
- * Refresh metadata for a single book by re-opening and re-parsing its file.
+ * Refresh metadata for a single book by re-opening and re-parsing its file, and
+ * merging what its OPDS catalog said at the download over it.
  * Updates series info, language, page count, and other metadata fields without modifying
- * user-edited titles or reading progress.
+ * the fields edited in Book Details or reading progress.
  * Returns true if the metadata was successfully refreshed.
  */
 export async function refreshBookMetadata(fs: FileSystem, book: Book): Promise<boolean> {
@@ -1546,21 +1596,37 @@ export async function refreshBookMetadata(fs: FileSystem, book: Book): Promise<b
     bookDoc = await openBookDoc(file, book.format);
     if (!bookDoc) return false;
 
-    const kosyncFilename = book.metadata?.kosyncFilename;
-    book.metadata = { ...bookDoc.metadata, ...(kosyncFilename && { kosyncFilename }) };
+    const title = formatTitle(bookDoc.metadata.title);
+    const filename = book.originalFilename ?? file.name;
+    if (!title?.trim() || title === filename || title === file.name) {
+      bookDoc.metadata.title = getBaseFilename(filename);
+    }
+    const previous = book.metadata;
+    const { kosyncFilename, opds } = previous ?? {};
+    // Book Details saves the metadata alone, without the new metaHash.
+    const stableHash = getStableMetadataHash(bookDoc.metadata);
+    book.metadata = {
+      ...bookDoc.metadata,
+      ...(kosyncFilename && { kosyncFilename }),
+      ...(stableHash && { stableHash }),
+    };
+    normalizeMetadataIsbn(book.metadata);
     // A filename-salted metaHash can't be reproduced after import (the
     // original filename is lost), so keep the value stamped at import time.
     if (!isFilenameSalted(book.format) || !book.metaHash) {
       book.metaHash = getMetadataHash(bookDoc.metadata);
     }
-    const primaryLanguage = getPrimaryLanguage(bookDoc.metadata.language);
+    setSeriesFromFile(book, file.name);
+    // A catalog's values win over the file's, as they did at the download.
+    if (opds) book.metadata = mergeOPDSMetadata(book.metadata, opds);
+    if (previous) book.metadata = keepMetadataEdits(previous, book.metadata);
+
+    const primaryLanguage = getPrimaryLanguage(book.metadata.language);
     if (primaryLanguage) {
       book.primaryLanguage = primaryLanguage;
     }
     // Books imported before #6662 have no import-time page count; fill it in.
     book.pageCount = getBookDocPageCount(bookDoc, book.format);
-
-    setSeriesFromFile(book, file.name);
 
     return true;
   } finally {
