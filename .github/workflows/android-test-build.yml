@@ -1,0 +1,89 @@
+name: Android test build
+
+# One-off test lane for resource-level Android changes on feature branches:
+# builds the arm64 apk and uploads it as a workflow artifact. Writes nothing
+# to the rolling nightly release; the production pipeline stays nightly-dist.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  android-arm64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: initialize git submodules
+        run: git submodule update --init --recursive
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      - name: setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - name: install NDK
+        run: sdkmanager "ndk;28.2.13676358"
+      - name: install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+      - name: copy pdfjs-dist and simplecc-dist to public directory
+        run: pnpm --filter @readest/readest-app setup-vendors
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/readest-app/src-tauri
+          key: eink-test-android-cargo
+      # Mirrors nightly-dist.yml's android leg: fresh gen/android, icons
+      # regenerated, tracked resources (incl. the branch's own) restored by
+      # the `git checkout .` revert, version patched after it.
+      - name: build and sign Android apk
+        shell: bash
+        timeout-minutes: 90
+        env:
+          NIGHTLY_VERSION: "0.12.26-eink1224"
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd apps/readest-app/
+          rm -rf src-tauri/gen/android
+          pnpm tauri android init
+          pnpm tauri icon ../../data/icons/readest-book.png
+          git checkout .
+          node -e "const f='package.json';const j=require('./'+f);j.version='${NIGHTLY_VERSION}';require('fs').writeFileSync(f, JSON.stringify(j,null,2)+'\n')"
+          pushd src-tauri/gen/android
+          echo "keyAlias=${ANDROID_KEY_ALIAS}" > keystore.properties
+          echo "password=${ANDROID_KEY_PASSWORD}" >> keystore.properties
+          base64 -d <<< "${ANDROID_KEY_BASE64}" > "$RUNNER_TEMP/keystore.jks"
+          echo "storeFile=$RUNNER_TEMP/keystore.jks" >> keystore.properties
+          popd
+          # Maven Central rate-limits GitHub runners (HTTP 429) and gradle does
+          # not retry; cargo stays cached between attempts, so a retry only
+          # re-pays the gradle minutes.
+          ok=""
+          for attempt in 1 2 3; do
+            if pnpm tauri android build -t aarch64; then ok=1; break; fi
+            echo "::warning::android build attempt ${attempt} failed; retrying in 90s"
+            [ "$attempt" = 3 ] || sleep 90
+          done
+          [ -n "$ok" ] || { echo "::error::android build failed after 3 attempts"; exit 1; }
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "Readest_${NIGHTLY_VERSION}_arm64.apk"
+      - name: upload apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: readest-arm64-apk
+          path: apps/readest-app/Readest_*_arm64.apk
+          if-no-files-found: error

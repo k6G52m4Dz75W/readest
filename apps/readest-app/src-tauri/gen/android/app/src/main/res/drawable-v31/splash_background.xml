@@ -1,0 +1,10 @@
+<!-- Android 12+ draws the splash icon itself (the launcher icon), so the
+     window background it hands over to carries no second, smaller copy of
+     it: two renders at two sizes read as the icon "shrinking" mid-launch,
+     before the first refresh. Pre-12 devices have no system splash and
+     keep the logo in drawable/splash_background.xml. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <color android:color="#FFFFFFFF" />
+    </item>
+</layer-list>
