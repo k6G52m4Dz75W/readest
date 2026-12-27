@@ -8,14 +8,25 @@
 # AGPL-3.0). Its environment, which NickelMenu passes on, names the model's Wi-Fi module and platform.
 EXT=$(cd "$(dirname "$0")" && pwd)
 DATA=$EXT/data
-CONFIG=$DATA/.config/com.bilingify.readest-lite
+CONFIG=$DATA/.config/com.bilingify.readest
 mkdir -p "$DATA/tmp" "$CONFIG"
-exec > "$DATA/readest-lite.log" 2>&1
+exec > "$DATA/readest.log" 2>&1
+# An update the app has downloaded and unpacked: move it in, this script last, and start over. What is
+# left of one that was cut off goes in at the next start.
+NEW=$DATA/update
+if [ -f "$NEW/run.sh" ] && FILES=$(cd "$NEW" && find . -type f ! -path ./run.sh) &&
+	echo "$FILES" | while read -r f && [ -n "$f" ]; do
+		mkdir -p "$EXT/${f%/*}" && mv -f "$NEW/$f" "$EXT/$f" || exit 1
+	done && mv -f "$NEW/run.sh" "$EXT/run.sh"; then
+	rm -rf "$NEW"
+	sync
+	exec "$EXT/run.sh" "$@"
+fi
 
 VERSION=$(cat /mnt/onboard/.kobo/version)
 echo "Kobo $VERSION, $PRODUCT, $PLATFORM, Linux $(uname -r)"
 case $(uname -r) in
-2.*) echo "Readest Lite needs a newer Kobo: this kernel is too old"; exit 1 ;;
+2.*) echo "Readest needs a newer Kobo: this kernel is too old"; exit 1 ;;
 esac
 
 # The page is drawn in gray, but on a color screen; the last three digits are the model.
@@ -105,8 +116,10 @@ FONTS=$EXT/fonts
 HOME="$DATA" TMPDIR="$DATA/tmp" \
 	BLITZ_TAURI_WINDOW=fbink BLITZ_TAURI_SLEEP="$EXT/power.sh" BLITZ_FONTS="$FONTS" \
 	READEST_LITE_DOCUMENTS=/mnt/onboard READEST_LITE_EINK=1 READEST_LITE_DEVICE=Kobo \
-	"$EXT/readest-lite" "$@"
-echo "Readest Lite exited with $?"
+	READEST_LITE_PACKAGE=kobo \
+	"$EXT/readest" "$@"
+STATUS=$?
+echo "Readest exited with $STATUS"
 
 if [ "$PLATFORM" = b300-ntx ]; then
 	"$EXT/fbdepth" -r "$WAS_ROTA"
@@ -114,4 +127,6 @@ if [ "$PLATFORM" = b300-ntx ]; then
 else
 	"$EXT/fbdepth" -d "$WAS_DEPTH" -r "$WAS_ROTA"
 fi
+# the app closed to start again, after an update
+[ $STATUS = 75 ] && exec "$EXT/run.sh"
 start_nickel
