@@ -109,6 +109,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
   );
   const [screenOrientation, setScreenOrientation] = useState(viewSettings.screenOrientation);
   const [screenWakeLock, setScreenWakeLock] = useState(settings.screenWakeLock);
+  const [ttsScreenWakeLock, setTtsScreenWakeLock] = useState(settings.ttsScreenWakeLock);
   const [autohideCursor, setAutohideCursor] = useState(settings.autohideCursor);
   const [gamepadEnabled, setGamepadEnabled] = useState(settings.gamepadEnabled);
   const [explorerThumbnails, setExplorerThumbnails] = useState(false);
@@ -272,6 +273,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
       false,
       true,
     );
+    saveViewSettings(envConfig, bookKey, 'annotationToolbarMoreItems', [], false, false);
     if (appService?.hasUpdater) {
       const { autoCheckUpdates = true, updateChannel = 'stable' } = DEFAULT_SYSTEM_SETTINGS;
       saveSysSettings(envConfig, 'autoCheckUpdates', autoCheckUpdates);
@@ -484,6 +486,12 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
     saveSysSettings(envConfig, 'screenWakeLock', screenWakeLock);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screenWakeLock]);
+
+  useEffect(() => {
+    if (ttsScreenWakeLock === settings.ttsScreenWakeLock) return;
+    saveSysSettings(envConfig, 'ttsScreenWakeLock', ttsScreenWakeLock);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ttsScreenWakeLock]);
 
   useEffect(() => {
     if (autohideCursor === settings.autohideCursor) return;
@@ -920,6 +928,13 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
           checked={screenWakeLock}
           onChange={() => setScreenWakeLock(!screenWakeLock)}
           data-setting-id='settings.control.screenWakeLock'
+        />
+        <SettingsSwitchRow
+          label={_('Keep Screen Awake During Read Aloud')}
+          checked={screenWakeLock || ttsScreenWakeLock}
+          disabled={screenWakeLock}
+          onChange={() => setTtsScreenWakeLock(!ttsScreenWakeLock)}
+          data-setting-id='settings.control.ttsScreenWakeLock'
         />
         {!appService?.isMobile && (
           <SettingsSwitchRow

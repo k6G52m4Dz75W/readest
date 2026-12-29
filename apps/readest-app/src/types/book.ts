@@ -109,6 +109,8 @@ export interface ImportBookOptions {
    * hold other rows than `books` by the time the import is done.
    */
   retired?: Book[];
+  /** Collect obsolete directories for removal after the caller saves the new library rows. */
+  retireAfterSave?: string[];
   /** Notes a new book starts with, such as those of the books it was merged from. */
   booknotes?: BookNote[];
 }
@@ -337,6 +339,22 @@ export interface BookLayout {
   autoScrollRunning: boolean;
 }
 
+/** A part of a page, by how far in from each edge it is, as fractions of the page. */
+export interface PageInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** The area of every page of a PDF to read, chosen by the reader (#4021). The insets are
+ *  those of pages at an even index; with `mirror`, pages at an odd index swap left and right,
+ *  as the binding of a scanned book alternates sides. */
+export interface PDFCrop extends PageInsets {
+  enabled: boolean;
+  mirror: boolean;
+}
+
 export interface BookStyle {
   zoomLevel: number;
   paragraphMargin: number;
@@ -382,6 +400,8 @@ export interface BookStyle {
   transparentImageBackground: boolean;
   applyThemeToPDF: boolean;
   trimPDFMargins: boolean;
+  // With trimPDFMargins on too, the margins left inside it are trimmed.
+  pdfCrop: PDFCrop;
   contrast: number;
   // What tapping the contrast at 100% goes back to (#9248).
   lastContrast?: number;
@@ -587,6 +607,8 @@ export interface AnnotatorConfig {
   // lookup closes (#6213). Off: closing it returns straight to reading (#6454).
   keepSelectionAfterLookup: boolean;
   annotationToolbarItems: AnnotationToolbarItem[];
+  /** The tools behind the toolbar's More button, which shows only with one here. */
+  annotationToolbarMoreItems: AnnotationToolType[];
   copyToNotebook: boolean;
   // Copy puts the book, chapter and page after the passage (#7926).
   copyWithCitation: boolean;
