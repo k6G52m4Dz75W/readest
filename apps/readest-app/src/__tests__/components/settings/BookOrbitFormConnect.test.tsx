@@ -115,11 +115,40 @@ describe('BookOrbitForm with an API key alone (#9384)', () => {
     connectedAs({ username: '', apiKey: 'bok_key' });
     render(<BookOrbitForm onBack={vi.fn()} />);
 
-    expect(screen.getByText('Libraries to Sync')).toBeTruthy();
-    for (const label of ['Auto Sync', 'Sync Strategy', 'Sync Reading Progress', 'Device Name']) {
+    // Library sync sends and takes the reading status, as the strategy says (#9385).
+    for (const label of ['Libraries to Sync', 'Sync Reading Status', 'Sync Strategy']) {
+      expect(screen.queryByText(label), label).toBeTruthy();
+    }
+    for (const label of ['Auto Sync', 'Sync Reading Progress', 'Device Name']) {
       expect(screen.queryByText(label), label).toBeNull();
     }
     expect(screen.getByText(/need a username and password/)).toBeTruthy();
+  });
+});
+
+describe('BookOrbitForm audiobooks without an ebook (#9995)', () => {
+  const label = 'Sync Audiobooks Without an Ebook';
+
+  test('is on until it is turned off, which the next sync follows at once', async () => {
+    const dispatch = vi.spyOn(eventDispatcher, 'dispatch');
+    connectedAs({ apiKey: 'bok_key', syncLibrary: true });
+    render(<BookOrbitForm onBack={vi.fn()} />);
+    const toggle = screen.getByRole<HTMLInputElement>('checkbox', { name: label });
+    expect(toggle.checked).toBe(true);
+
+    fireEvent.click(toggle);
+    await waitFor(() => expect(dispatch).toHaveBeenCalledWith('sync-bookorbit-library', {}));
+    expect(saved().syncAudiobooks).toBe(false);
+    expect(toggle.checked).toBe(false);
+
+    fireEvent.click(toggle);
+    await waitFor(() => expect(saved().syncAudiobooks).toBe(true));
+  });
+
+  test('is shown only while the library is synced', () => {
+    connectedAs({ apiKey: 'bok_key', syncLibrary: false });
+    render(<BookOrbitForm onBack={vi.fn()} />);
+    expect(screen.queryByText(label)).toBeNull();
   });
 });
 
