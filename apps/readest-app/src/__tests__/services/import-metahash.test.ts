@@ -54,7 +54,7 @@ class TestAppService extends BaseAppService {
     writeFile: vi.fn(),
     copyFile: vi.fn(),
     removeFile: vi.fn(),
-    readDir: vi.fn(),
+    readDir: vi.fn().mockResolvedValue([]),
     createDir: vi.fn(),
     removeDir: vi.fn(),
     exists: vi.fn(),
@@ -674,6 +674,55 @@ describe('importBook metaHash deduplication', () => {
       });
       expect(removed).toEqual(hashes.filter((hash) => hash !== 'old-hash-123'));
       warn.mockRestore();
+    });
+  });
+
+  describe('the translations of the replaced version', () => {
+    const file = '0123456789abcdef0123456789abcdef.json';
+    const replace = async (existing = ['old-hash-123'], failList = false) => {
+      setupMockBookDoc();
+      mockPartialMD5.mockResolvedValue('new-hash-456');
+      const fs = service.getFs();
+      fs.exists.mockImplementation(async (path: string) => existing.includes(path));
+      fs.readDir.mockImplementation(async (path: string) => {
+        if (path !== 'old-hash-123/translations') return [];
+        if (failList) throw new Error('Cannot list');
+        return [{ path: file, size: 10 }];
+      });
+      const books = [makeBook({ metaHash: getMetadataHash(TEST_METADATA as BookMetadata) })];
+      await service.importBook(new File(['new'], 'test.epub'), books);
+      return fs;
+    };
+    const order = (mock: ReturnType<typeof vi.fn>, path: string) =>
+      mock.mock.invocationCallOrder[mock.mock.calls.findIndex(([p]) => p === path)];
+
+    it('come along before its folder goes', async () => {
+      const fs = await replace();
+      const from = `old-hash-123/translations/${file}`;
+      expect(fs.copyFile).toHaveBeenCalledWith(
+        from,
+        'Books',
+        `new-hash-456/translations/${file}`,
+        'Books',
+      );
+      expect(order(fs.copyFile, from)).toBeLessThan(order(fs.removeDir, 'old-hash-123')!);
+    });
+
+    it('stay in its folder when they cannot be copied', async () => {
+      service.getFs().copyFile.mockRejectedValue(new Error('Disk full'));
+      const fs = await replace();
+      expect(fs.removeDir).not.toHaveBeenCalledWith('old-hash-123', 'Books', true);
+    });
+
+    it('stay in its folder when it cannot be listed', async () => {
+      const fs = await replace(['old-hash-123', 'old-hash-123/translations'], true);
+      expect(fs.removeDir).not.toHaveBeenCalledWith('old-hash-123', 'Books', true);
+    });
+
+    // Listing a missing folder fails in the apps.
+    it('do not keep the folder of a version that has none', async () => {
+      const fs = await replace(['old-hash-123'], true);
+      expect(fs.removeDir).toHaveBeenCalledWith('old-hash-123', 'Books', true);
     });
   });
 
@@ -2761,6 +2810,57 @@ describe('importBook volatile-identifier dedup (issue #5959)', () => {
       expect.anything(),
     );
     expect(existingBook.coverImageUrl).toBe(await service.generateCoverImageUrl(existingBook));
+  });
+
+  // A cover that failed to upload has no `coverUpdatedAt` (#9772). Its recorded
+  // hash can't tell either: file sync also leaves it when it pulls a peer's copy.
+  it.each([
+    ['carries a picked cover that failed to upload', 'picked-cover', 'picked-cover', true],
+    ['replaces the original cover', 'original-cover', undefined, false],
+    ["replaces a peer's copy of the original cover", 'peer-cover', undefined, false],
+    ["replaces a peer's copy synced over a picked cover", 'peer-cover', 'picked-cover', false],
+  ])('%s', async (_name, stored, pickedCoverHash, kept) => {
+    const existingBook = makeBook({
+      hash: 'old-file-hash',
+      title: AO3_TITLE,
+      author: 'KicsterAsh',
+      metaHash: getMetadataHash(OLD_METADATA),
+      metadata: OLD_METADATA,
+      uploadedAt: Date.now() - 60000,
+      coverHash: 'original-cover',
+      pickedCoverHash,
+    });
+    const fs = service.getFs();
+    const covers = new Map([['old-file-hash/cover.png', stored]]);
+    fs.exists.mockImplementation(async (path: string) => covers.has(path));
+    fs.openFile.mockImplementation(async (path: string) => covers.get(path));
+    fs.copyFile.mockImplementation(async (src: string, _sb: string, dst: string) => {
+      covers.set(dst, covers.get(src)!);
+    });
+    fs.writeFile.mockImplementation(async (path: string) => {
+      covers.set(path, 'embedded-cover');
+    });
+
+    mockPartialMD5.mockImplementation(async (file: File | string) =>
+      typeof file === 'string' ? file : 'new-file-hash',
+    );
+    mockOpen.mockResolvedValue({
+      book: {
+        metadata: NEW_METADATA,
+        getCover: vi.fn().mockResolvedValue(new Blob(['embedded'], { type: 'image/png' })),
+      },
+      format: 'EPUB',
+    });
+
+    await service.importBook(
+      new File(['updated fic'], 'The_Amazing_Traveling.epub', { type: 'application/epub+zip' }),
+      [existingBook],
+    );
+
+    expect(existingBook.hash).toBe('new-file-hash');
+    expect(covers.get('new-file-hash/cover.png')).toBe(kept ? stored : 'embedded-cover');
+    // The recorded hash now matches the picked cover, so its clock has to tell.
+    expect(existingBook.coverUpdatedAt).toEqual(kept ? expect.any(Number) : undefined);
   });
 
   it("lets the new file's own cover win when the user never chose one", async () => {

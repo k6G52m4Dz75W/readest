@@ -20,7 +20,11 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomFontStore } from '@/store/customFontStore';
 import { useParallelViewStore } from '@/store/parallelViewStore';
 import { useMouseEvent, useTouchEvent, useOpenMediaEvent } from '../hooks/useIframeEvents';
-import { useCapturedTurn, applyPageTurnAttributes } from '../hooks/useCapturedTurn';
+import {
+  useCapturedTurn,
+  applyPageTurnAttributes,
+  isAutoScrolling,
+} from '../hooks/useCapturedTurn';
 import { useBrightnessGesture } from '../hooks/useBrightnessGesture';
 import { registerBookmarkPullDoc } from '../utils/bookmarkPullGesture';
 import { claimScrolledBook } from '../utils/scrolledSwipe';
@@ -81,7 +85,11 @@ import { classifyAndTagStandaloneDiagrams } from '@/utils/imageClassifier';
 import { mountAdditionalFonts, mountCustomFont, mountCustomFonts } from '@/styles/fonts';
 import { mountDarkMonochromeFilter, mountWhiteTransparencyFilter } from '@/utils/imageBackground';
 import { bindComicPanels } from '@/app/reader/utils/comicPanels';
-import { bindSplitPages, splitWidePage } from '@/app/reader/utils/splitWidePages';
+import {
+  bindSplitPages,
+  splitWidePage,
+  withWidePagesAlone,
+} from '@/app/reader/utils/splitWidePages';
 import { trimComicMargins } from '@/app/reader/utils/trimComicMargins';
 import {
   getPDFPage,
@@ -219,6 +227,12 @@ const pageInfoAt = ({ current, next, total }: PageInfo, atLastPage: boolean): Pa
   next,
   total,
 });
+
+// The open books that need the iOS long press off, and those with an open
+// footnote, which needs it on. It is one switch for the whole web view, so of two
+// books beside each other neither may set it for itself.
+const longPressSuppressors = new Set<string>();
+const openFootnotes = new Set<string>();
 
 const FoliateViewer: React.FC<{
   bookKey: string;
@@ -902,10 +916,10 @@ const FoliateViewer: React.FC<{
   // on every lookup the vocabulary records.
   const vocabularyMarksSignature = useVocabularyStore((s) => {
     if (!viewSettings?.wordLensEnabled) return;
-    const { learning, mastered } = s.getLearningAndMastered(
+    const { learning, mastered, grouped } = s.getLearningAndMastered(
       vocabularyLang(getBookData(bookKey)?.book?.primaryLanguage),
     );
-    return JSON.stringify([[...learning], [...mastered]]);
+    return JSON.stringify([[...learning], [...mastered], [...(grouped ?? [])]]);
   });
   useEffect(() => {
     if (!appService) return;
@@ -1207,7 +1221,10 @@ const FoliateViewer: React.FC<{
       const trimPDF = isPDF && viewSettings.trimPDFMargins;
       if (crop && !trimPDF) withCustomPDFCrop(view, crop);
       const { sections } = bookDoc;
-      await view.open(trimPDF ? withTrimmedPDFMargins(bookDoc, view, crop) : bookDoc);
+      const shownBook = trimPDF ? withTrimmedPDFMargins(bookDoc, view, crop) : bookDoc;
+      await view.open(
+        isPDF && viewSettings.splitWidePages ? withWidePagesAlone(shownBook) : shownBook,
+      );
       // make sure we can listen renderer events after opening book
       if (cancelled) {
         view.close();
@@ -1606,25 +1623,34 @@ const FoliateViewer: React.FC<{
   // iOS: the system long-press selection would race the instant-highlight
   // hold — WebKit consults selectability before any touch handler runs, so
   // JS-level suppression cannot win. Suppress it natively while the highlight
-  // quick action owns the gesture; restore when the mode turns off, a footnote
-  // popup opens, or the reader closes.
+  // quick action owns the gesture or Long Press to Select Text is off (#10174);
+  // restore when the mode turns off, a footnote popup opens, or the reader closes.
   useEffect(() => {
     if (!appService?.isIOSApp) return;
-    const suppressed =
+    const apply = () =>
+      setSelectionSuppressed({
+        target: 'gesture',
+        suppressed: longPressSuppressors.size > 0 && openFootnotes.size === 0,
+      }).catch(() => {});
+    const instantHighlight =
       !!viewSettings?.enableAnnotationQuickActions &&
-      viewSettings?.annotationQuickAction === 'highlight' &&
-      !footnotePopupShown;
-    setSelectionSuppressed({ target: 'gesture', suppressed }).catch(() => {});
+      viewSettings?.annotationQuickAction === 'highlight';
+    if (instantHighlight || viewSettings?.disableLongPressSelect) {
+      longPressSuppressors.add(bookKey);
+    }
+    if (footnotePopupShown) openFootnotes.add(bookKey);
+    apply();
     return () => {
-      if (suppressed) {
-        setSelectionSuppressed({ target: 'gesture', suppressed: false }).catch(() => {});
-      }
+      longPressSuppressors.delete(bookKey);
+      openFootnotes.delete(bookKey);
+      apply();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     appService?.isIOSApp,
     viewSettings?.enableAnnotationQuickActions,
     viewSettings?.annotationQuickAction,
+    viewSettings?.disableLongPressSelect,
     footnotePopupShown,
   ]);
 
@@ -1675,6 +1701,19 @@ const FoliateViewer: React.FC<{
     viewSettings?.isEink,
     viewSettings?.userStylesheet,
   ]);
+
+  // E-Ink Mode is also switched from another window, and from the Settings of a book beside this
+  // one (#8546).
+  useEffect(() => {
+    const view = viewRef.current;
+    const viewSettings = getViewSettings(bookKey);
+    if (!view?.renderer || !viewSettings) return;
+    const { animated, isEink } = viewSettings;
+    view.renderer.toggleAttribute('eink', !!isEink);
+    view.renderer.toggleAttribute('animated', animated && !isEink && !isAutoScrolling(view));
+    applyPageTurnAttributes(view, viewSettings, bookDoc.rendition?.layout === 'pre-paginated');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewSettings?.isEink]);
 
   // A finger on the margins around the pages scrolls the book too.
   useEffect(() => {

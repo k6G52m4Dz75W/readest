@@ -185,6 +185,12 @@ const fontPanelItems = [
     section: 'Font Weight',
   },
   {
+    id: 'settings.font.textThickness',
+    labelKey: _('Extra Thickness'),
+    keywords: ['font', 'weight', 'bold', 'thick', 'thin', 'stroke', 'text'],
+    section: 'Font Weight',
+  },
+  {
     id: 'settings.font.defaultFont',
     labelKey: _('Font Category'),
     keywords: ['font', 'family', 'serif', 'sans', 'default'],
@@ -518,6 +524,12 @@ const controlPanelItems = [
     id: 'settings.control.clickToPaginate',
     labelKey: _('Click to Paginate'),
     keywords: ['click', 'tap', 'paginate', 'page', 'turn'],
+    section: 'Pagination',
+  },
+  {
+    id: 'settings.control.longPressToSelect',
+    labelKey: _('Long Press to Select Text'),
+    keywords: ['long', 'press', 'hold', 'touch', 'select', 'selection', 'text', 'disable', 'lock'],
     section: 'Pagination',
   },
   {
@@ -957,6 +969,7 @@ export const buildCommandRegistry = (options: CommandRegistryOptions): CommandIt
   const deviceRows: Record<string, boolean> = {
     'settings.control.autoFullRefresh': hasEinkRefresh,
     'settings.control.alwaysShowStatusBar': isMobileApp,
+    'settings.control.longPressToSelect': isMobileApp,
     'settings.control.coverScreen': isAndroidApp,
     'settings.control.openLinksInApp': isMobileApp,
     'settings.control.autohideCursor': !isMobile,

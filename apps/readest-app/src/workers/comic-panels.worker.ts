@@ -15,6 +15,7 @@ const MIN_WIDTH = 0.1;
 const RIM = 0.012;
 // How far a gutter may slant over its length.
 const MAX_SLANT = 0.2;
+const MIN_GAIN = 0.01;
 // The share of a gutter that has one width between two drawings. Lettering and
 // balloons cross the rest. One with a drawing at an end needs more of it.
 const OPEN_GUTTER = 0.55;
@@ -24,6 +25,10 @@ const OPEN_DOUBT = 0.42;
 const CLOSED_DOUBT = 0.68;
 const OPEN_INK = 0.2;
 const MAX_INK = 0.28;
+// With wide margins the panels cover less than half of the page. So do a title and a
+// drawing, but those are only two, and a text, but its gaps score lower than gutters.
+const MIN_COVER = 0.3;
+const CLEAR_SCORE = 1.45;
 
 const on = (line: Line, t: number) => line.at + line.slope * t;
 const flat = (at: number): Line => ({ at, slope: 0 });
@@ -42,13 +47,13 @@ const readTones = ({ data, width: w, height: h }: ImageData) => {
   const plane = (i: number) => new Uint8Array(data.buffer, data.byteOffset + i * size, size);
   const tones = plane(0);
   const counts = new Uint32Array(tiles * 256);
-  const tileAt = (x: number, y: number) =>
-    Math.floor((y * down) / h) * across + Math.floor((x * across) / w);
+  const column = Uint8Array.from({ length: w }, (_, x) => Math.floor((x * across) / w));
   for (let y = 0, i = 0; y < h; y++) {
+    const row = Math.floor((y * down) / h) * across;
     for (let x = 0; x < w; x++, i++) {
       const p = i * 4;
       tones[i] = (data[p]! * 77 + data[p + 1]! * 150 + data[p + 2]! * 29) >> 8;
-      counts[tileAt(x, y) * 256 + tones[i]!]!++;
+      counts[(row + column[x]!) * 256 + tones[i]!]!++;
     }
   }
   const lightest = (from: number, to: number) => {
@@ -61,15 +66,23 @@ const readTones = ({ data, width: w, height: h }: ImageData) => {
   };
   // A part of the page can be all drawing.
   const least = lightest(0, tiles) * 0.8;
-  const paper = Array.from({ length: tiles }, (_, i) => Math.max(lightest(i, i + 1), least));
+  // Once a tile's lightest tone is known its histogram can map all 256
+  // shades to ink, faint lines or paper for every pixel in the tile.
+  for (let tile = 0; tile < tiles; tile++) {
+    const paper = Math.max(lightest(tile, tile + 1), least);
+    for (let gray = 0; gray < 256; gray++) {
+      const tone = gray / paper;
+      counts[tile * 256 + gray] = tone >= 0.94 ? PAPER : tone >= 0.82 ? FAINT : INK;
+    }
+  }
 
   const cells = plane(1);
   const rim = Math.round(w * RIM);
   for (let y = 0, i = 0; y < h; y++) {
+    const row = Math.floor((y * down) / h) * across;
     for (let x = 0; x < w; x++, i++) {
-      const tone = tones[i]! / paper[tileAt(x, y)]!;
       const edge = x < rim || y < rim || x >= w - rim || y >= h - rim;
-      cells[i] = edge || tone >= 0.94 ? PAPER : tone >= 0.82 ? FAINT : INK;
+      cells[i] = edge ? PAPER : counts[(row + column[x]!) * 256 + tones[i]!]!;
     }
   }
 
@@ -140,6 +153,8 @@ const inOrder = (regions: Region[], rtl: boolean, slack: number): Region[] | und
 const findPanels = (image: ImageData, rtl: boolean): Panel[] => {
   const { width: w, height: h } = image;
   const { cells, reach, down, across } = readTones(image);
+  // Of the gutters the page is cut along.
+  const scores: number[] = [];
 
   /** The line that is most like a gutter, and how much: in doubt under 1. */
   const findGutter = ([top, bottom, left, right]: Region, rows: boolean) => {
@@ -154,30 +169,35 @@ const findPanels = (image: ImageData, rtl: boolean): Panel[] => {
     const widths = new Uint32Array(reach + 1);
     let best: (Line & { score: number }) | undefined;
 
-    const measure = (line: Line, first: number, last: number) => {
+    const measure = (at: number, slope: number, first: number, last: number) => {
       const n = Math.floor((last - first) / 3) + 1;
       const cellAt = (i: number) => {
         const t = first + i * 3;
-        return t * along + Math.round(on(line, t)) * beside;
+        return t * along + Math.round(at + slope * t) * beside;
       };
+      // Two drawn ends are those of a window or a door frame.
+      const nearEnd = Math.min(reach, (last - first) * 0.1) / 3;
+      let headOpen = true;
+      let tailOpen = true;
+      for (let i = 0; i < nearEnd; i++) {
+        if (headOpen && cells[cellAt(i)] === INK) headOpen = false;
+        if (tailOpen && cells[cellAt(n - 1 - i)] === INK) tailOpen = false;
+        if (!headOpen && !tailOpen) return 0;
+      }
+      // With one end drawn, even a uniform gap scores at most 1 / CLOSED_GUTTER.
+      if ((!headOpen || !tailOpen) && (best?.score ?? 0) + MIN_GAIN >= 1 / CLOSED_GUTTER) return 0;
       // Most lines run through a drawing, which a quarter of the points tells.
       let hits = 0;
-      for (let i = 0; i < n; i += 4) if (gaps[cellAt(i)]) hits++;
+      for (let i = 0; i < n; i += 4) hits += Number(!!gaps[cellAt(i)]);
       if (hits < n * 0.08) return 0;
       widths.fill(0);
-      const nearEnd = Math.min(reach, (last - first) * 0.1) / 3;
       let ink = 0;
-      let [headOpen, tailOpen] = [true, true];
       for (let i = 0; i < n; i++) {
         const cell = cellAt(i);
         widths[gaps[cell]!]!++;
         if (cells[cell] !== INK) continue;
         if (++ink > n * MAX_INK) return 0;
-        if (i < nearEnd) headOpen = false;
-        if (n - 1 - i < nearEnd) tailOpen = false;
       }
-      // Two drawn ends are those of a window or a door frame.
-      if (!headOpen && !tailOpen) return 0;
       let even = 0;
       for (let width = 2; width <= reach; width++) {
         const slack = Math.max(1, Math.round(width * 0.15));
@@ -191,19 +211,19 @@ const findPanels = (image: ImageData, rtl: boolean): Panel[] => {
       return Math.max(open ? even / OPEN_GUTTER : 0, even / CLOSED_GUTTER);
     };
 
+    const fits = (value: number, t: number) =>
+      value - on(low, t) >= least && on(high, t) - value >= least;
     const steps = Math.floor((span * MAX_SLANT) / 3);
     for (let step = 0; step <= steps * 2; step++) {
       // Straight ones first: 0, 3, -3, 6, -6... pixels from end to end.
       const slope = ((step % 2 ? 3 : -3) * Math.ceil(step / 2)) / span;
       for (let at = start + least; at <= end - least; at += 2) {
-        const line = { at: at - slope * ((on(from, at) + on(to, at)) / 2), slope };
+        const origin = at - slope * ((on(from, at) + on(to, at)) / 2);
         const first = Math.ceil(on(from, at - (slope * span) / 2));
         const last = Math.floor(on(to, at + (slope * span) / 2)) - 1;
-        const fits = [first, last].every(
-          (t) => on(line, t) - on(low, t) >= least && on(high, t) - on(line, t) >= least,
-        );
-        const score = fits ? measure(line, first, last) : 0;
-        if (score > (best?.score ?? 0) + 0.01) best = { ...line, score };
+        if (!fits(origin + slope * first, first) || !fits(origin + slope * last, last)) continue;
+        const score = measure(origin, slope, first, last);
+        if (score > (best?.score ?? 0) + MIN_GAIN) best = { at: origin, slope, score };
       }
     }
     return best;
@@ -216,9 +236,23 @@ const findPanels = (image: ImageData, rtl: boolean): Panel[] => {
     // A slanted edge reaches its highest or lowest point at one end.
     const first = Math.max(0, Math.ceil(Math.min(top.at, on(top, w - 1))));
     const last = Math.min(h, Math.max(bottom.at, on(bottom, w - 1)));
+    const belowTop = Math.max(top.at, on(top, w - 1));
+    const aboveBottom = Math.min(bottom.at, on(bottom, w - 1));
     for (let y = first; y < last; y++) {
       const end = Math.min(w, on(right, y));
-      for (let x = Math.max(0, Math.ceil(on(left, y))); x < end; x++) {
+      const start = Math.max(0, Math.ceil(on(left, y)));
+      // Only rows that meet a slanted edge need to check it at each pixel.
+      if (y >= belowTop && y < aboveBottom) {
+        let count = 0;
+        for (let x = start; x < end; x++) {
+          const drawn = Number(cells[y * w + x]! <= cell);
+          columns[x]! += drawn;
+          count += drawn;
+        }
+        rows[y] = count;
+        continue;
+      }
+      for (let x = start; x < end; x++) {
         if (cells[y * w + x]! > cell || y < on(top, x) || y >= on(bottom, x)) continue;
         columns[x]!++;
         rows[y]!++;
@@ -301,9 +335,10 @@ const findPanels = (image: ImageData, rtl: boolean): Panel[] => {
       return before?.length && after?.length && !before.some(meets);
     });
     if (!dividers.length) return;
-    const parts = [...dividers, right].map((end, i) =>
-      split([top, bottom, dividers[i - 1] ?? left, end]),
-    );
+    const parts =
+      dividers.length === strips.length
+        ? stacks
+        : [...dividers, right].map((end, i) => split([top, bottom, dividers[i - 1] ?? left, end]));
     return parts.some((part) => !part) ? undefined : parts.flatMap((part) => part!);
   };
 
@@ -318,6 +353,7 @@ const findPanels = (image: ImageData, rtl: boolean): Panel[] => {
       const gutter = findGutter(drawn.edges, rows);
       if (!gutter) continue;
       if (gutter.score < 1) return;
+      scores.push(gutter.score);
       const first = split(rows ? [top, gutter, left, right] : [top, bottom, left, gutter]);
       const rest = split(rows ? [gutter, bottom, left, right] : [top, bottom, gutter, right]);
       return first && rest && [...first, ...rest];
@@ -329,7 +365,9 @@ const findPanels = (image: ImageData, rtl: boolean): Panel[] => {
   const regions = (page && split(page.edges)) ?? [];
   const panels = inOrder(regions, rtl, h * 0.02)?.map(toPanel) ?? [];
   const area = panels.reduce((sum, { width, height }) => sum + width * height, 0);
-  return panels.length > 1 && area >= 0.5 ? panels : [];
+  const score = scores.reduce((sum, n) => sum + n, 0) / scores.length;
+  const isClear = panels.length > 2 && area >= MIN_COVER && score >= CLEAR_SCORE;
+  return isClear || (panels.length > 1 && area >= 0.5) ? panels : [];
 };
 
 type Request = { image: ImageData; rtl: boolean; port: MessagePort };

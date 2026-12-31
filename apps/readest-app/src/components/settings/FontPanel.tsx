@@ -150,6 +150,7 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
     viewSettings.ignorePublisherFonts ?? [],
   );
   const [fontWeight, setFontWeight] = useState(viewSettings.fontWeight);
+  const [textThickness, setTextThickness] = useState(viewSettings.textThickness);
 
   const [customFonts, setCustomFonts] = useState<string[]>(getFontFamilies());
   const CJKFonts = useMemo(
@@ -168,6 +169,11 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
     for (const key of without) if (hasFallback(key)) recreateViewer(envConfig, key);
   };
 
+  const handleTextThickness = (value: number) => {
+    setTextThickness(value);
+    saveViewSettings(envConfig, bookKey, 'textThickness', value);
+  };
+
   const handleReset = () => {
     resetToDefaults({
       defaultFont: setDefaultFont,
@@ -181,6 +187,7 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
       monospaceFont: setMonospaceFont,
       ignorePublisherFonts: setIgnorePublisherFonts,
       fontWeight: setFontWeight,
+      textThickness: handleTextThickness,
     });
   };
 
@@ -246,51 +253,61 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
   }, [appService]);
 
   useEffect(() => {
+    if (defaultFont === viewSettings.defaultFont) return;
     saveViewSettings(envConfig, bookKey, 'defaultFont', defaultFont);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaultFont]);
 
   useEffect(() => {
+    if (defaultCJKFont === viewSettings.defaultCJKFont) return;
     saveViewSettings(envConfig, bookKey, 'defaultCJKFont', defaultCJKFont);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaultCJKFont]);
 
   useEffect(() => {
+    if (defaultFontSize === viewSettings.defaultFontSize) return;
     saveViewSettings(envConfig, bookKey, 'defaultFontSize', defaultFontSize);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaultFontSize]);
 
   useEffect(() => {
+    if (minFontSize === viewSettings.minimumFontSize) return;
     saveViewSettings(envConfig, bookKey, 'minimumFontSize', minFontSize);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [minFontSize]);
 
   useEffect(() => {
+    if (fontWeight === viewSettings.fontWeight) return;
     saveViewSettings(envConfig, bookKey, 'fontWeight', fontWeight);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fontWeight]);
 
   useEffect(() => {
+    if (serifFont === viewSettings.serifFont) return;
     saveViewSettings(envConfig, bookKey, 'serifFont', serifFont);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serifFont]);
 
   useEffect(() => {
+    if (sansSerifFont === viewSettings.sansSerifFont) return;
     saveViewSettings(envConfig, bookKey, 'sansSerifFont', sansSerifFont);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sansSerifFont]);
 
   useEffect(() => {
+    if (monospaceFont === viewSettings.monospaceFont) return;
     saveViewSettings(envConfig, bookKey, 'monospaceFont', monospaceFont);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monospaceFont]);
 
   useEffect(() => {
+    if (ignorePublisherFonts === viewSettings.ignorePublisherFonts) return;
     saveViewSettings(envConfig, bookKey, 'ignorePublisherFonts', ignorePublisherFonts);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ignorePublisherFonts]);
 
   useEffect(() => {
+    if (overrideFont === viewSettings.overrideFont) return;
     saveViewSettings(envConfig, bookKey, 'overrideFont', overrideFont);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overrideFont]);
@@ -363,6 +380,14 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
           min={100}
           max={900}
           step={100}
+        />
+        <NumberInput
+          label={_('Extra Thickness')}
+          value={textThickness}
+          onChange={handleTextThickness}
+          min={0}
+          max={10}
+          data-setting-id='settings.font.textThickness'
         />
       </BoxedList>
 

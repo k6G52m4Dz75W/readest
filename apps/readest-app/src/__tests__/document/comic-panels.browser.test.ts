@@ -189,6 +189,18 @@ describe('finding the panels of a page', () => {
     ctx.fill();
     ctx.stroke();
   };
+  // Some of the space between two lines is as even as a gutter.
+  const text = (ctx: Context) => {
+    ctx.fillStyle = 'black';
+    let seed = 1;
+    const isOneIn = (n: number) => (seed = (seed * 16807) % 2147483647) < 2147483647 / n;
+    for (let y = 160; y < 1040; y += 32)
+      for (let x = 150; x < 650; x += 10) {
+        if (isOneIn(8)) continue;
+        const [up, down] = [isOneIn(6) ? 6 : 0, isOneIn(7) ? 5 : 0];
+        ctx.fillRect(x, y - up, 7, 10 + up + down);
+      }
+  };
 
   it.each<[string, string, Sheet]>([
     [
@@ -364,6 +376,19 @@ describe('finding the panels of a page', () => {
         ],
       },
     ],
+    [
+      'five panels with wide white margins',
+      'ltr',
+      {
+        panels: [
+          box(130, 150, 385, 430),
+          box(415, 150, 670, 430),
+          box(130, 460, 670, 740),
+          box(130, 770, 385, 1050),
+          box(415, 770, 670, 1050),
+        ],
+      },
+    ],
     ['slanted gutters, right to left', 'rtl', { panels: slanted }],
     ['a balloon and a figure across a gutter', 'ltr', { panels: twoRows, draw: balloonAndFigure }],
   ])('turns through %s', async (_name, dir, sheet) => {
@@ -382,6 +407,17 @@ describe('finding the panels of a page', () => {
     // Two four-panel strips are read one after the other, other pages row by row.
     ['two columns of four, right to left', 'rtl', { panels: grid(2, 4) }],
     ['two small drawings', 'ltr', { panels: [box(40, 400, 760, 600), box(40, 614, 760, 800)] }],
+    [
+      'two drawings with wide white margins',
+      'ltr',
+      { panels: [box(150, 170, 650, 590), box(150, 614, 650, 1030)] },
+    ],
+    [
+      'three small drawings',
+      'ltr',
+      { panels: [box(100, 500, 290, 760), box(305, 500, 495, 760), box(510, 500, 700, 760)] },
+    ],
+    ['a page of text with wide white margins', 'ltr', { panels: [], draw: text }],
   ])('leaves %s whole', async (_name, dir, sheet) => {
     // The page after it shows when the first one has been looked at.
     const r = await openSheets([sheet, { panels: twoRows }], dir);
@@ -582,6 +618,24 @@ describe('turning through panels', () => {
       expect(await isOpened).toBe(true);
     });
 
+    it('cancels queued turns when Panel View closes during detection', async () => {
+      const { r, read } = await openUnread();
+      const turns = [r.next(), r.next()];
+      await Promise.resolve();
+      unbind!();
+      unbind = undefined;
+      try {
+        const settled = await Promise.race([
+          Promise.all(turns).then(() => true),
+          new Promise((resolve) => setTimeout(() => resolve(false), 0)),
+        ]);
+        expect(settled).toBe(true);
+        expect(r.primaryIndex).toBe(0);
+      } finally {
+        read();
+      }
+    });
+
     it('does not turn after the reader has gone elsewhere', async () => {
       const { r, read } = await openUnread();
       const turned = r.next();
@@ -655,6 +709,9 @@ describe('turning through panels', () => {
     expectPanel(r, twoRows[1]!, 'tapped');
     // Taps on a panel turn the page.
     expect(tap(0.5, 0.6)).toBe(false);
+    unbind!();
+    unbind = undefined;
+    expect(tap(0.5, 0.8), 'Panel View turned off').toBe(false);
   });
 
   it('tells the reader when a panel shows and when the whole page does', async () => {

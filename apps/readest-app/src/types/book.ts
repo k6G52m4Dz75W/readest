@@ -157,6 +157,9 @@ export interface Book {
   // a peer re-downloads the cover iff its synced value differs from the local
   // one (issue #4544). Invariant: coverHash === partialMD5(cover.png).
   coverHash?: string | null;
+  // Hash of a cover the user picked that had yet to be uploaded. Until it is,
+  // `coverUpdatedAt` doesn't tell that they picked one (#9772).
+  pickedCoverHash?: string;
 
   createdAt: number;
   updatedAt: number;
@@ -322,6 +325,8 @@ export interface BookLayout {
   disableClick: boolean;
   disableSwipe: boolean;
   disablePullDownToBookmark: boolean;
+  /* A finger held on the page selects no text (#10174). Mobile apps only. */
+  disableLongPressSelect: boolean;
   fullscreenClickArea: boolean;
   swapClickArea: boolean;
   disableDoubleClick: boolean;
@@ -427,6 +432,8 @@ export interface BookFont {
   defaultFontSize: number;
   minimumFontSize: number;
   fontWeight: number;
+  // 0 to 10. Thickens the text of any font, on top of fontWeight (#9014).
+  textThickness: number;
 }
 
 export type ConvertChineseVariant =
@@ -590,6 +597,9 @@ export interface NoteExportConfig {
   includePageNumber: boolean;
   includeTimestamp: boolean;
   includeChapterSeparator: boolean;
+  // The book's Notebook page, after the highlights. Off by default: the page
+  // is a private workspace (#5928).
+  includeNotebook: boolean;
   linkType: AnnotationLinkType;
   noteSeparator: string;
   useCustomTemplate: boolean;
